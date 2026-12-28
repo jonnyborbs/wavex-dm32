@@ -266,6 +266,7 @@ int main(int argc, char **argv)
 				continue;
 			}
 			if (!strcmp(t, "aprsemerg")) { void aprs_inject(const char *, int); aprs_inject("EA7SOS-9>APZWVX:=4046.00N/07358.00W>EMERGENCY accident", 0); for (int ms = 0; ms < 300; ms += 10) { radio_tick(10); ui_tick(10); } continue; }
+			if (!strcmp(t, "aprslist")) { for (int i = 0; i < aprs_nmsgs; i++) printf("%s%s", i ? "," : "", aprs_msgs[i].state == MS_BEACON ? "@" : aprs_msgs[i].text); printf("|"); continue; }	// tests: the APRS messages kept, a beacon as @
 			if (!strcmp(t, "banner")) { void ui_demo_banner(void); ui_demo_banner(); continue; }
 			if (!strcmp(t, "holdback")) { ui_key_raw(K_BACK); for (int ms = 0; ms < 1600; ms += 10) ui_tick(10); ui_key_raw(0); continue; }
 			if (!strncmp(t, "hold:", 5)) {	// a key held for 0.9 s, then let go: hold:sk1
