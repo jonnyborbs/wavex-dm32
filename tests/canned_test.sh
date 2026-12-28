@@ -25,4 +25,14 @@ check "a recipient typed after a canned one stays" "$(run "p2 p2 * # # # # # # #
 check "round the end, and the longest" "$(run "p1 aprscomp p2 aprscomp")" ":$(printf 'x%.0s' $(seq 67))|OTA:CQ|"
 check "it can be changed before sending" "$(run "p2 p2 p2 # # 2 aprscomp")" ":QRT, A|"
 check "spaces at its start and end are kept, typing goes on after them" "$(run "p1 p1 aprscomp 2 aprscomp")" ": QTH |: QTH A|"
+# * pressed: who to write to; held 0.8 s: a position beacon (one FM transmission), what is typed stays
+check "* held: one beacon, still in Messages with the text" "$(run "gps p2 fmtx hold:* t:300 fmtx aprscomp t:6000 2 aprscomp")" "0|1|OTA:CQ|OTA:CQA|"
+check "* pressed: the recipient, no beacon" "$(run "gps p2 tap:* t:200 # # # 2 ok fmtx aprscomp")" "0|A:CQ|"
+check "* held without a GPS fix: nothing sent" "$(run "p2 hold:* t:300 fmtx aprscomp")" "0|OTA:CQ|"
+check "* held twice: two" "$(run "gps hold:* t:6000 hold:* t:300 fmtx")" "2|"
+O="p2 # # 2 ok t:300"				# a message (A) sent to OTA
+check "a beacon sent is in the list" "$(run "gps $O hold:* t:6000 aprslist")" "A,@|"
+check "one that couldn't go isn't" "$(run "$O hold:* t:6000 aprslist")" "A|"
+check "the last three are kept, the message stays" "$(run "gps $O hold:* t:6000 hold:* t:6000 hold:* t:6000 hold:* t:6000 aprslist")" "A,@,@,@|"
+check "Up / Down (who to) pass over a beacon" "$(run "gps $O hold:* t:6000 tap:* t:100 # # # ok down aprscomp")" "OTA:|"
 echo "canned_test: $n checks, $fails failed"; exit $((fails > 0))

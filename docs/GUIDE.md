@@ -427,6 +427,7 @@ Stations heard with their distance, and your own beacons. It transmits on the AP
 - <kbd>OK</kbd>: the station's card. <kbd>1</kbd>: messages. <kbd>2</kbd>: My beacon. <kbd>5</kbd>: your group. <kbd>0</kbd>: the map. <kbd>9</kbd>: setup (Packet sound Off keeps packets off the speaker).
 - <kbd>P2</kbd>: send a beacon now. <kbd>&#42;</kbd>: your call sign. <kbd>&#35;</kbd>: how often it beacons (2 to 60 minutes, After TX, Smart). On a station's card, <kbd>9</kbd> takes it off the list.
 - In Messages, <kbd>P1</kbd> / <kbd>P2</kbd> step through canned messages (QSL, 73, QRV? ...); <kbd>OK</kbd> sends the one shown. Put your own there, up to 20, with "Canned APRS messages" on the installer page: each can carry the call sign it goes to, so one press fills in both (for services like EMAIL-2). One without goes to whoever you have chosen.
+- In Messages, <kbd>&#42;</kbd>: who to write to. Hold it for 0.8 s: send a position beacon now; what you have typed stays, and the beacon is in the list with a map pin (the last three).
 
 <table>
 <tr><td align="center" valign="top" width="220"><img src="guide/aprs_msg.png" width="200" alt="APRS messages."><br><sub>APRS messages.</sub></td><td align="center" valign="top" width="220"><img src="guide/aprs_setup.png" width="200" alt="APRS setup."><br><sub>APRS setup.</sub></td></tr>
@@ -584,7 +585,7 @@ DMR private calls, like a phone. It tunes the call channel (Settings \> DMR & di
 
 DMR texts while the radio is in DMR; otherwise texts with WaveX UV-32 and AR-5RM radios on the same frequency.
 
-- Digits type letters like a phone. <kbd>1</kbd>: . , ? ! - / 1 @ (in APRS messages and Chats too).
+- Digits type letters like a phone. <kbd>1</kbd>: 1 @ . , ? ! - / (in APRS messages and Chats too).
 - <kbd>OK</kbd>: send. <kbd>&#42;</kbd> or <kbd>&#35;</kbd>: delete.
 - <kbd>P1</kbd> / <kbd>P2</kbd>: quick texts (ham messages too, and your position at the end).
 
