@@ -107,7 +107,6 @@ static int theme_redraw;
 static void ui_key2(int k);
 
 
-static uint32_t skip_ms = 999999;	// 1.3: since * locked a channel out of the scan (* again within 3 s: for good)
 static void toast(const char *s);
 // What the LED's All setting shows (led.h): bit 1 an emergency (yours, one received until a key, a weather alert), bit 2
 // something unread (an APRS message, a text, a page: until its app is opened)
@@ -273,7 +272,11 @@ static void key_action(int a)
 		if (screen == S_HOME) home_draw();
 		return; }
 	case 9: ui_setting(SET_POWER)->v = (uint8_t)((ui_setting(SET_POWER)->v + 1) % 3); settings_apply(SET_POWER);
-		{ char t[80], *p = put_s(t, "TX power "); put_s(p, v_pow[ui_setting(SET_POWER)->v]); toast(t); } return;
+		{ char t[80], *p = put_s(t, "TX power "); p = put_s(p, v_pow[ui_setting(SET_POWER)->v]);
+		  int cp = radio_power_now(); if (cp != ui_setting(SET_POWER)->v) { p = put_s(p, " (this channel: "); p = put_s(p, v_pow[cp]); put_s(p, ")"); }	// issue #260: a channel with its own power keeps it
+		  toast(t); }
+		if (screen == S_HOME) home_info();	// (issue #260: the L / M / H on the home card)
+		return;
 	case 10: key_lock = !key_lock; status_bar(); toast(key_lock ? "Keys locked: hold Back or this key to unlock" : "Keys unlocked"); return;	// 1.5: the same key unlocks
 	case 11: dual_set(!radio_dual_on()); toast(radio_dual_on() ? "Dual watch on" : "Dual watch off"); if (screen == S_HOME) home_draw(); return;
 	case 12: open_app(A_TEXT); return;
@@ -360,6 +363,7 @@ void open_app(ui_app_t id)
 	app_id = id;
 	if (id == A_CHANNELS) channels_open(radio_zone());
 	if (id == A_ZONES) zones_open();
+	if (id == A_GW) gw_open();
 	ysf_wx_list = 0; if (id == A_WIRESX) wiresx_open();	// (EA7JRS: its rooms' list shares the scope's waterfall)
 	if (id == A_SCOPE) scope_app_open();
 	if (id == A_HUNT) hunt_open();
@@ -734,8 +738,9 @@ static void home_key(int k)
 	case K_BACK: if (rv.scan) { radio_scan(0); home_live(); } return;	// 1.7 (PR #180, EA7JRS): Back stops the scan where it is, as PTT does
 	case K_STAR:
 		if (rv.scan) {		// *: this one out until power-off; * again within 3 s: for good (1.3)
-			if (skip_ms < 3000) { skip_ms = 999999; toast(radio_scan_skip_last() ? "Left out of scans for good" : "Skipped until off only"); return; }
-			skip_ms = 0;
+			int sh = radio_scan_showing();	// #284: by what the screen shows, so * never acts on a channel gone by
+			if (sh == 2) return;
+			if (sh) { int ok = radio_scan_skip_last(); home_live(); toast(ok ? "Left out of scans for good" : "Skipped until off only"); return; }
 			radio_scan_lockout(); home_live(); toast("Skipped. * again: for good");
 			return;
 		}
@@ -886,7 +891,7 @@ void ui_tick_input_and_inbox(uint32_t ms)
 	nument_tick();
 	{ static uint8_t once; if (!once) { once = 1; if (saved.x[136] == 1) radio_dual(1); } }	// 1.3: dual watch as it was at power-off
 	msgs_publish_clock(ms);
-	keys11_tick(ms); dual_star_tick(ms, raw_key); gw_tick(ms); contacts_tick(ms); ssdv_tick(); ui_name_entry_tick(ms); channel_delete_elapsed(ms); trackapp_elapsed(ms); if (skip_ms < 999999) skip_ms += ms;
+	keys11_tick(ms); dual_star_tick(ms, raw_key); gw_tick(ms); contacts_tick(ms); ssdv_tick(); ui_name_entry_tick(ms); channel_delete_elapsed(ms); trackapp_elapsed(ms);
 	weather_tick(ms); weather_alert_tick(ms); sleep11_tick(ms); pass_alarm_tick(ms);
 }
 

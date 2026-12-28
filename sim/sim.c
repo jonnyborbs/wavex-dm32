@@ -240,6 +240,7 @@ int main(int argc, char **argv)
 				void aprs_heard_c4fm(const char *, int32_t, int32_t, const char *); aprs_heard_c4fm(cl, (int32_t)(la * 1e5), (int32_t)(lo * 1e5), "FT5D"); ui_tick(400); ui_redraw(); continue;
 			}
 			if (!strncmp(t, "open:", 5)) { void ui_demo_open(int); ui_demo_open(atoi(t + 5)); continue; }	// an app by its tile
+			if (!strcmp(t, "idlemode")) { extern int sim_dark; printf("signal=%d dark=%d|", ui_wake_on_signal(), sim_dark); continue; }	// tests: Settings > When idle
 			if (!strcmp(t, "cbmod")) { extern int sim_cb_fm, sim_cb_uk; printf("cb=%s%s|", sim_cb_fm ? "FM" : "AM", sim_cb_uk ? "+UK" : ""); continue; }	// EA7JRS: tests: CB radio's AM / FM
 			if (!strcmp(t, "mycall")) { strcpy(saved.call, "N0CALL"); saved.ssid = 9; continue; }	// APRS+: a callsign for the APRS demo
 			if (!strcmp(t, "aprsdemo")) {	// APRS+: APRS stations, a message and an object, as if heard
@@ -324,6 +325,7 @@ int main(int argc, char **argv)
 				for (int i = 0; i < dmr_nmsg; i++) { const dmr_msg_t *m = &dmr_msgs[i]; printf("%u>%u%s%s%s:%s;", m->src, m->dst, m->group ? "" : "p", m->unread ? "u" : "", m->mine ? (m->st == DMR_ST_SENT ? "s" : m->st == DMR_ST_FAILED ? "f" : "o") : "", m->text); }
 				printf("|"); continue;
 			}	// 1.6: tests: a DMR text from that ID (bug 41)
+			if (!strcmp(t, "aprsmsgs")) { for (int i = 0; i < aprs_nmsgs; i++) printf("%s:%s;", aprs_msgs[i].call, aprs_msgs[i].text); printf("|"); continue; }	// tests: the APRS messages kept, oldest first: call:text
 			if (!strcmp(t, "dmrcap")) { static const uint8_t h[10] = { 0x43, 0x40, 0x30, 0xA3, 0xC6, 0x2F, 0x4D, 0x61, 0x05, 0x50 }; memcpy(dmr_cap.hdr, h, 10); for (int i = 0; i < 48; i++) dmr_cap.pkt[i] = (uint8_t)(0x45 + i * 7); dmr_cap.n = 60; dmr_cap.shown = 0; for (int j = 0; j < 3; j++) for (int i = 0; i < 10; i++) dmr_cap.csbk[j][i] = (uint8_t)(0xA4 + j * 16 + i); dmr_cap.ncsbk = 3; dmr_cap.seq++; continue; }	// 1.6: tests: Tools > DMR check's raw page, filled (GitHub #75)
 			if (!strcmp(t, "callst")) { int call_state(void); printf("%d|", call_state()); continue; }	// 1.8: tests: the Call app's state
 			if (!strcmp(t, "callend")) { dmr_call.active = 0; continue; }	// 1.6: tests: the DMR call heard ends
@@ -386,6 +388,10 @@ int main(int argc, char **argv)
 				char cl[12] = { 0 }, tx[40] = { 0 }; double la = 0, lo = 0; int ty = 2; sscanf(t + 7, "%11[^,],%lf,%lf,%d,%39[^\n]", cl, &la, &lo, &ty, tx);
 				void aprs_heard_m17(const char *, int32_t, int32_t, int, int, int, int, const char *); aprs_heard_m17(cl, (int32_t)(la * 1e5), (int32_t)(lo * 1e5), ty, ty == 1 ? 90 : -1, ty == 1 ? 50 : -1, 120, tx); ui_tick(400); ui_redraw(); continue;
 			}
+			if (!strcmp(t, "skips")) { int z = radio_zone(); for (int i = 0; i < zone_len(z); i++) printf("%s%s%s ", zone_chan(z, i)->name, radio_chan_skip(z, i) ? "=out" : "", radio_chan_skip_now(z, i) ? "=now" : ""); printf("|"); continue; }	// tests: left out of scans, for good and for now (#284)
+			if (!strcmp(t, "skipmark")) { int home_skip_mark(void); printf("%s:%s|", rv.name, home_skip_mark() == 1 ? "S" : home_skip_mark() ? "timer" : "-"); continue; }	// tests: the home screen's mark
+			if (!strcmp(t, "onair")) { printf("rx=%d|", rv.rx); continue; }	// tests: receiving
+			if (!strcmp(t, "aprscomp")) { void aprs_sim_comp(char *); char o[96]; aprs_sim_comp(o); printf("%s|", o); continue; }	// tests: the APRS message being written, "to:text"
 			if (!strcmp(t, "who")) { printf("%s|", rv.name); continue; }	// tests: the channel the radio is on
 			if (!strcmp(t, "lock")) { int ui_key_locked(void); printf("%d|", ui_key_locked()); continue; }	// tests: the keys locked
 			if (!strcmp(t, "tg")) { printf("%u/%u|", (unsigned)rv.tg, (unsigned)rv.ts); continue; }	// EA7JRS: tests: the talk group and slot in use

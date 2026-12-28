@@ -166,7 +166,7 @@ Tick the zones you use with <kbd>0</kbd> in the zone list: a box at the left of 
 | <kbd>3</kbd> <kbd>9</kbd> | A page up or down. |
 | <kbd>1</kbd> | Find a channel by name, in every zone. |
 | <kbd>7</kbd> | The priority channel (on or off). It is used when Settings \> Scan & more \> Priority ch. is On. |
-| <kbd>4</kbd> | Leave the channel out of scans, or put it back ("skip" shows on the row). |
+| <kbd>4</kbd> | Leave the channel out of scans. Each press steps on: until power-off (an orange stopwatch on the row; every channel on that frequency), for good ("skip" on the row), back in. Repeaters and the old radio's zones have no "for good". |
 | <kbd>&#35;</kbd> | Your zones: edit the channel. Memories: rename it. |
 | <kbd>5</kbd> | Your zones: add a channel after this one, from what the radio is on now. |
 | <kbd>&#42;</kbd> | Your zones: delete (press twice). Memories: delete. |
@@ -231,7 +231,7 @@ The [zone editor](https://wavexradio.com/dm32/zones) makes zones and channels, i
 On the VFO the name line says VFO-A or VFO-B, and at its right shows the repeater shift (+ / -) and, in FM, the tone in use: T (sent), TSQ (sent and listened for), SQL (listened for) or DCS. A channel shows them too when its name leaves room.
 
 - <kbd>Up</kbd> / <kbd>Down</kbd>: on to the next one, that way.
-- <kbd>&#42;</kbd>: skip this channel until the radio is turned off ("Skipped. \* again: for good"); <kbd>&#42;</kbd> again within 3 s leaves it out for good.
+- <kbd>&#42;</kbd>: skip this channel until the radio is turned off ("Skipped. \* again: for good"); <kbd>&#42;</kbd> again within 3 s leaves it out for good. The skipped channel stays on the screen, muted, for those 3 s; then the scan goes on (Up / Down: at once).
 - <kbd>4</kbd> in a channel list leaves a channel out, or puts it back.
 - Settings \> Scan & more: **Resume** (Carrier, 5 s, Stop), **Scan** (This zone, My zones, All zones), **Priority ch.**, **Scan at start**.
 
@@ -377,6 +377,8 @@ Conventional P25 (Phase 1) receives and transmits on the ham bands; set your rad
 
 The digital voice apps in one place: **P25 trunking** (the P25 app), **Reflectors** (rooms through a hotspot or repeater with Pi-Star: M17, D-STAR, YSF and DMR, with XLX and Link status on DMR), **WIRES-X** and **DMR check** (<kbd>0</kbd>: the raw page; <kbd>OK</kbd> clears it). <kbd>Back</kbd> from any of them returns here.
 
+On a D-STAR channel through a gateway, Reflectors \> **Send Command** sends a command as on other D-STAR radios: <kbd>Up</kbd> / <kbd>Down</kbd> pick REF, XRF, DCS or XLX, then type the three digits and the module letter ("REF030C"; the L that links is added), and <kbd>OK</kbd> sends it, also for reflectors that aren't in the list. The fifth pick is any command of 8 characters; U, I or E alone goes in the last place, where the gateways expect it. It starts empty each time.
+
 ### SCOPE
 
 <table>
@@ -424,6 +426,7 @@ Stations heard with their distance, and your own beacons. It transmits on the AP
 
 - <kbd>OK</kbd>: the station's card. <kbd>1</kbd>: messages. <kbd>2</kbd>: My beacon. <kbd>5</kbd>: your group. <kbd>0</kbd>: the map. <kbd>9</kbd>: setup (Packet sound Off keeps packets off the speaker).
 - <kbd>P2</kbd>: send a beacon now. <kbd>&#42;</kbd>: your call sign. <kbd>&#35;</kbd>: how often it beacons (2 to 60 minutes, After TX, Smart). On a station's card, <kbd>9</kbd> takes it off the list.
+- In Messages, <kbd>P1</kbd> / <kbd>P2</kbd> step through canned messages (QSL, 73, QRV? ...); <kbd>OK</kbd> sends the one shown. Put your own there, up to 20, with "Canned APRS messages" on the installer page: each can carry the call sign it goes to, so one press fills in both (for services like EMAIL-2). One without goes to whoever you have chosen.
 
 <table>
 <tr><td align="center" valign="top" width="220"><img src="guide/aprs_msg.png" width="200" alt="APRS messages."><br><sub>APRS messages.</sub></td><td align="center" valign="top" width="220"><img src="guide/aprs_setup.png" width="200" alt="APRS setup."><br><sub>APRS setup.</sub></td></tr>
@@ -516,7 +519,7 @@ A few small games.
 - **Find channel**, **Reference** (phonetic alphabet, Q codes, band plans, tones), **Flashlight** (any key ends it).
 - **Save VFO**: the VFO frequency into Memories ("In Memories as ch N").
 - **Clone to radio**: this radio's settings and channels to another WaveX DM-32 over a radio-to-radio cable.
-- **Radio check**: what the radio's chips report, for a bug report. WIRES-X, Reflectors and DMR check are in DIGITAL. **DMR check**: what the DMR modem received and sent, for a DMR bug report (a photo of it tells a lot). **About WaveX**.
+- **Radio check**: what the radio's chips report, for a bug report. "GPS err 3/5" there: times GPS data was lost, and damaged GPS lines, since power-on (not shown while both are 0). WIRES-X, Reflectors and DMR check are in DIGITAL. **DMR check**: what the DMR modem received and sent, for a DMR bug report (a photo of it tells a lot). **About WaveX**.
 
 <table>
 <tr><td align="center" valign="top" width="220"><img src="guide/graph.png" width="200" alt="Signal graph."><br><sub>Signal graph.</sub></td><td align="center" valign="top" width="220"><img src="guide/tonescan.png" width="200" alt="Tone scan."><br><sub>Tone scan.</sub></td><td align="center" valign="top" width="220"><img src="guide/smeter.png" width="200" alt="S-meter."><br><sub>S-meter.</sub></td></tr>
@@ -581,7 +584,7 @@ DMR private calls, like a phone. It tunes the call channel (Settings \> DMR & di
 
 DMR texts while the radio is in DMR; otherwise texts with WaveX UV-32 and AR-5RM radios on the same frequency.
 
-- Digits type letters like a phone.
+- Digits type letters like a phone. <kbd>1</kbd>: . , ? ! - / 1 @ (in APRS messages and Chats too).
 - <kbd>OK</kbd>: send. <kbd>&#42;</kbd> or <kbd>&#35;</kbd>: delete.
 - <kbd>P1</kbd> / <kbd>P2</kbd>: quick texts (ham messages too, and your position at the end).
 
@@ -600,7 +603,7 @@ DMR texts while the radio is in DMR; otherwise texts with WaveX UV-32 and AR-5RM
 | Channel | Mode (FM, DMR, NXDN, P25, NXDN96, dPMR (RX), YSF, M17, D-STAR, SSB (RX), AM (RX)), Squelch, Step (2.5k to 25k), Width (Narrow, Wide), Offset, ARS (the repeater offset from your region's band plan), TX power, High power (Full, 5 W), TX limit, Busy lock. |
 | FM | CTCSS and DCS (pages with Receive and Transmit), Roger (Off, On, Long, Low, Melody), Roger level (High, Mid, Low), Mic TX (0-7), RX gain (-6 to +6 dB), MDC ID (Off, Start, End, Both), DTMF lead-in. |
 | DMR & digital | Color code, Timeslot, Talkgroup, Trunking (Off, All calls, My group), Roaming (Off, On, Keep TG), Roam below, Roam after, Talk tone, Mic TX (As FM or 0-7), RX AGC (Off, Auto), RX gain, Decoders (DTMF, MDC, Morse on FM), Call freq (the CALL app's channel), Share GPS (your position after you talk on DMR, at most every 2 minutes), Send alias, DMR replies (On, Off), Text format (Standard, ETSI, Motorola). |
-| Display & sound | Theme (with Outdoor), Brightness, Beep level (Mid, Low, High), Backlight, When idle (Dim, Dim + signal, Dark), LED (Off, RX / TX, RX/TX + blink, All), Clock (12 h, 24 h), Time zone (<kbd>&#35;</kbd>: the UTC offset), Start-up sound, End beep, Pager mode (POCSAG + FLEX, POCSAG only, FLEX only), Page alert, Zone name. |
+| Display & sound | Theme (with Outdoor), Brightness, Beep level (Mid, Low, High), Backlight, When idle (Dim, Dim + signal, Dark, Dark + signal; "+ signal": each new signal wakes the screen for the Backlight time), LED (Off, RX / TX, RX/TX + blink, All), Clock (12 h, 24 h), Time zone (<kbd>&#35;</kbd>: the UTC offset), Start-up sound, End beep, Pager mode (POCSAG + FLEX, POCSAG only, FLEX only), Page alert, Zone name. |
 | Lock & power | Auto lock, Power-on PIN (four digits asked at power-on), Auto off, Sleep timer, Battery saver, Watchdog, PTT latch, Battery trim. |
 | Scan & more | Resume (Carrier, 5 s, Stop), Scan (This zone, My zones, All zones), Priority ch., Scan at start, Weather alert, GPS track, Pass alarm, Wide receive (to 1300 MHz, receive only), Freq trim (-5.0 to +5.0 ppm in 0.1 ppm steps), GPS, Text alerts, Cable. |
 | Keys | SK1 key, SK2 key (with Roam now), SK1 hold, SK2 hold, P1 hold, P2 hold (see [The keys](#keys)). |
@@ -696,7 +699,7 @@ There are no channels to go back to: write zones from the [zone editor](https://
 <details>
 <summary>Scan skips channels or never stops</summary>
 
-Channels left out with <kbd>&#42;</kbd> (for good) or <kbd>4</kbd> show "skip" in the list: <kbd>4</kbd> puts them back. Check Settings \> Scan & more \> Scan (which zones) and Resume.
+Channels left out with <kbd>&#42;</kbd> (for good) or <kbd>4</kbd> show "skip" in the list, and those skipped until power-off an orange stopwatch (on the home screen: S, or the stopwatch): <kbd>4</kbd> steps through both and back to none. Check Settings \> Scan & more \> Scan (which zones) and Resume.
 
 </details>
 

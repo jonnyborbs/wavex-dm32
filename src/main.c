@@ -2,6 +2,7 @@
 // WaveX for the Baofeng DM-32: the board, the screen, the keys, GPS and battery, and the WaveX screens.
 #include <stdint.h>
 #include "mini.h"
+#include "idle.h"
 #include "knob.h"
 #include "msgkeep.h"		// 1.8: messages kept over power-off
 #include "hw.h"
@@ -72,7 +73,8 @@ typedef struct {
 	int lit, encoder_b;
 	int ptt_down, ptt_scans;
 	int held_key, key_scans;
-	uint32_t held_ms, idle_ms;
+	uint32_t held_ms;
+	idle_t idle;
 } front_panel_t;
 
 static int panel_wake(front_panel_t *panel)
@@ -87,13 +89,15 @@ static int panel_wake(front_panel_t *panel)
 // The channel knob, read on every pass (not by interrupt), its steps told from the two contacts by knob.h (#214, queztor;
 // PR #245, wvunderground). 1.8 test6 (PR #245): also read from inside the slow work (lcd.c's pixel loops, flash.c's erase
 // wait), so the clicks that come while a step is handled (a retune and a redraw, or the settings save) wait instead of
-// being lost; they are handed over together (ui_knob_n: on the VFO, one retune and one redraw)
+// being lost; they are handed over together (ui_knob_n: on the VFO, one retune and one redraw). The GPS is read there
+// too (#282): its bytes were lost the same way
 static knob_t kn = { -1, -1, 0, 0 };
 static volatile int knob_pend;
 void knob_sample(void)
 {
 	int d = knob_feed(&kn, pin_get(PIN_ENC_A) ? 1 : 0, pin_get(PIN_ENC_B) ? 1 : 0);
 	if (d) knob_pend += d;
+	gps_sample();
 }
 static void panel_poll_knob(front_panel_t *panel)
 {
@@ -101,7 +105,7 @@ static void panel_poll_knob(front_panel_t *panel)
 	int n = knob_pend;
 	if (!n) return;
 	knob_pend = 0;
-	panel->idle_ms = 0;
+	panel->idle.ms = 0;
 	if (!panel_wake(panel)) ui_knob_n(n);
 }
 
@@ -123,14 +127,12 @@ static int panel_scan(front_panel_t *panel)
 
 static void panel_update_backlight(front_panel_t *panel, int key, uint32_t ms)
 {
-	uint32_t limit = ui_backlight_ms();
-	if (!panel->lit && rv.rx && ui_wake_on_signal()) { panel_wake(panel); panel->idle_ms = 0; }
-	if (ui_pc_active()) { panel->idle_ms = 0; panel_wake(panel); }
-	if (ui_page_wake()) { panel_wake(panel); panel->idle_ms = 0; }
-	if (key != K_NONE || panel->ptt_down) panel->idle_ms = 0;
-	else {
-		panel->idle_ms += ms;
-		if (panel->lit && limit && panel->idle_ms > limit) { panel->lit = 0; backlight(0); }
+	int pc = ui_pc_active(), page = ui_page_wake();
+	idle_in_t in = { (uint8_t)panel->lit, (uint8_t)(key != K_NONE || panel->ptt_down), (uint8_t)(pc || page), rv.rx, (uint8_t)ui_wake_on_signal(),
+		radio_scanning() ? rf.hz : 0, ui_backlight_ms() };
+	switch (idle_step(&panel->idle, &in, ms)) {
+	case IDLE_WAKE: panel_wake(panel); break;
+	case IDLE_SLEEP: panel->lit = 0; backlight(0); break;
 	}
 }
 

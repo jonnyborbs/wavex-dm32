@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Manuel - EA7JRS (the map: WaveX 1.1.3)
 #include "aprs_app.h"
+#include "canned.h"
 #include "aprs.h"
 #include "aprs_fmt.h"
 #include "afsk.h"
@@ -52,6 +53,7 @@ static int aprs_map, aprs_range;	// 1.1.3: the map (0); aprs_range: index into m
 static int aprs_info_i;			// the station on the card
 static char aprs_to[10], aprs_comp[68];
 static int aprs_clen;
+void aprs_sim_comp(char *o) { char *p = put_s(o, aprs_to); *p++ = ':'; strcpy(p, aprs_comp); }	// (tests: sim.c)
 static char *aed_buf; static int aed_max, aed_kind;	// AV_EDIT: 0 a text (comment, status), 1 a callsign
 static const char *aed_title;
 static int aed_tapkey = -1, aed_tapi;
@@ -395,7 +397,7 @@ static void aprs_edit_draw(void)
 	gfx_text_r(&f_tiny, 212, 116, t, C_DIM, C_BG);
 	gfx_text_c(&f_tiny, SAFE_W / 2, 150, "Keys type letters like a phone:", C_DIM, C_BG);
 	gfx_text_c(&f_tiny, SAFE_W / 2, 168, "2 = A B C 2, press again to cycle", C_DIM, C_BG);
-	gfx_text_c(&f_tiny, SAFE_W / 2, 196, aed_kind ? "1: -   # or Back: delete" : "0: space   1: . , ? ! - /   # or Back: delete", C_DIM, C_BG);
+	gfx_text_c(&f_tiny, SAFE_W / 2, 196, aed_kind ? "1: -   # or Back: delete" : "0: space   1: . , ? ! - / 1 @   #: delete", C_DIM, C_BG);
 	gfx_text_c(&f_tiny, SAFE_W / 2, 214, "OK: done", C_DIM, C_BG);
 }
 static void aprs_edit_open(const char *title, char *buf, int max, int kind, int back)
@@ -876,10 +878,17 @@ void aprs_key(int k)
 		if (k == K_STAR) { aprs_edit_open("Message to", aprs_to, 9, 1, AV_MSGS); return; }
 		if (k == K_UP || k == K_DOWN) { aprs_next_to(k == K_DOWN ? 1 : -1); aprs_msgs_draw(0); return; }
 		if (k == K_P1 || k == K_P2) {
-			static const char *const quick[] = { "QSL", "73", "OK", "YES", "NO", "QRV?", "ON MY WAY", "CALL ME", "WHERE ARE YOU?", "ALL GOOD" };
-			static int qi = -1; int nq = (int)(sizeof quick / sizeof quick[0]);
-			qi = k == K_P2 ? (qi + 1) % nq : (qi + nq - 1) % nq;
-			strcpy(aprs_comp, quick[qi]); aprs_clen = (int)strlen(aprs_comp);
+			// #280: your own from the PC, or WaveX's (canned.c). One with a recipient fills that in too; the next one
+			// without puts back who was chosen before, so it doesn't go to the last one's
+			static int qi = -1; static char to_was[10], to_can[10]; int nq = canned_count(); canned_t c;
+			if (qi >= nq) qi = -1;
+			qi = k == K_P2 ? (qi + 1) % nq : qi <= 0 ? nq - 1 : qi - 1;
+			if (!canned_get(qi, &c)) return;
+			int by_can = to_can[0] && !strcmp(aprs_to, to_can);
+			if (c.to[0]) { if (!by_can) strcpy(to_was, aprs_to); strcpy(aprs_to, c.to); }
+			else if (by_can) strcpy(aprs_to, to_was);
+			strcpy(to_can, c.to);
+			strcpy(aprs_comp, c.text); aprs_clen = (int)strlen(aprs_comp);
 			aprs_msgs_draw(0); return;
 		}
 		if (k == K_OK) {
