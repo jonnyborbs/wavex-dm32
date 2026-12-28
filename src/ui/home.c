@@ -66,17 +66,42 @@ static int home_layout(void)		// the layout changed: the whole card drawn again;
 }
 // (a function of its own: PR #246 saw csky GCC -Os reuse side_b_now()'s condition flag after another compare)
 static __attribute__((noinline)) const char *side_letter(int other) { return side_b_now() ^ other ? "B" : "A"; }
+// #284: the channel shown is left out of the scans: a stopwatch, until power-off (* while scanning); an S, for good
+#define MARK_W 18
+int home_skip_mark(void)	// 0 none, 1 for good, 2 until power-off
+{
+	if (rv.tx || !rv.ch || radio_is_vfo() || fm_playing()) return 0;
+	return radio_chan_skip(radio_zone(), radio_index()) ? 1 : radio_chan_skip_now(radio_zone(), radio_index()) ? 2 : 0;
+}
+static void home_mark_draw(int mark, int x, int y, int h)	// MARK_W wide; each row in one go: no blink (issue #74)
+{
+	if (mark == 1) { gfx_item_t s = { &f_small, (int16_t)(x + (MARK_W - gfx_text_w(&f_small, "S")) / 2), (int16_t)(y + (h - 18) / 2), C_ORANGE, "S" }; gfx_text_panel(x, y, MARK_W, h, C_CARD, &s, 1); return; }
+	for (int line = 0; line < h; line++) {
+		color_t row[MARK_W];
+		for (int k = 0; k < MARK_W; k++) row[k] = C_CARD;
+		int l = line - (h - TIMER_H) / 2;
+		if (l >= 0 && l < TIMER_H) timer_row(row + (MARK_W - TIMER_W) / 2, l, C_ORANGE, C_CARD);
+		gfx_row(x, y + line, row, MARK_W);
+	}
+}
 static void home_zone_card(const char *name, const char *sh, const char *tn)
 {
 	char z[40], n[64], fq[24], sub[3] = "";
-	strncpy(z, zone_name(radio_zone()), sizeof z - 1); z[sizeof z - 1] = 0; fit_dots(&f_small, z, 172);
+	strncpy(z, zone_name(radio_zone()), sizeof z - 1); z[sizeof z - 1] = 0;
+	int mark = home_skip_mark(), mw = mark ? MARK_W : 0;
+	fit_dots(&f_small, z, 172 - mw);
 	strncpy(n, name, sizeof n - 1); n[sizeof n - 1] = 0;
 	const font_t *f = &f_big; int dy = 0;	// a long name: the medium size, then the small one cut with ".."
 	if (gfx_text_w(f, n) > 178) { f = &f_med; dy = 4; if (gfx_text_w(f, n) > 178) { f = &f_small; dy = 7; fit_dots(f, n, 178); } }
 	// the zone, and in the card's top right corner the side this card is (A or B)
 	const char *sd = side_letter(other_shown() || (pttb_hold && rv.tx && radio_on_b()));
 	gfx_item_t zr[2] = { { &f_small, 14, NAME_Y - 1, C_TEAL, z }, { &f_small, (int16_t)(205 - gfx_text_w(&f_small, sd)), NAME_Y - 1, C_DIM, sd } };
-	gfx_text_panel(14, NAME_Y - 1, 192, 18, C_CARD, zr, 2);
+	if (mark) {		// the mark between the two
+		int lx = zr[1].x - 3;
+		gfx_text_panel(14, NAME_Y - 1, lx - mw - 14, 18, C_CARD, zr, 1);
+		home_mark_draw(mark, lx - mw, NAME_Y - 1, 18);
+		gfx_text_panel(lx, NAME_Y - 1, 206 - lx, 18, C_CARD, zr + 1, 1);
+	} else gfx_text_panel(14, NAME_Y - 1, 192, 18, C_CARD, zr, 2);
 	gfx_item_t it[1] = { { f, 14, (int16_t)(NAME_Y + 17 + dy), rv.tx ? C_RED : other_shown() ? C_ORANGE : C_TEXT, n } };
 	gfx_text_panel(14, NAME_Y + 17, 180, 31, C_CARD, it, 1);
 	gfx_round(194, NAME_Y + 26, 12, 12, 6, rv.tx ? C_RED : rv.rx ? C_GREEN : C_CARD, C_CARD);
@@ -103,7 +128,8 @@ void home_name(void)
 	// 1.7: a name too long for the line in the small size, then cut with ".." (it was cut through a letter at the dot)
 	const font_t *f = &f_med; int dy = 0;
 	char name[64]; t[60] = 0; put_s(name, t);	// (uncut, for the zone card)
-	if (gfx_text_w(f, t) > 178) { f = &f_small; dy = 3; fit_dots(f, t, 178); }
+	int mark = home_skip_mark(), mw = mark ? MARK_W : 0;	// #284: at the right end, before the RX dot
+	if (gfx_text_w(f, t) > 178 - mw) { f = &f_small; dy = 3; fit_dots(f, t, 178 - mw); }
 	// 1.7 (PR #180, EA7JRS): at the right of the name, the repeater shift (+ green, - orange) and, in FM, the tone in
 	// use: T (sent), TSQ (sent and listened for), SQL (listened for), DCS. Left out when the name has no room for them
 	// (a long name in the small size never has); the line under the meter still shows them in full. One panel: no blink
@@ -113,9 +139,10 @@ void home_name(void)
 	if (zl_shown == 1) { home_zone_card(name, sh, tn); return; }
 	int tw = tn[0] ? gfx_text_w(&f_small, tn) : 0, sw = sh[0] ? gfx_text_w(&f_med, sh) + 6 : 0;
 	gfx_item_t it[3] = { { f, 14, (int16_t)(NAME_Y + dy), rv.tx ? C_RED : rv.dual == 2 ? C_ORANGE : fm_playing() ? C_PINK : C_TEXT, t },
-		{ &f_small, (int16_t)(186 - tw), NAME_Y + 4, C_CYAN, tn }, { &f_med, (int16_t)(186 - tw - sw), NAME_Y, sh[0] == '+' ? C_GREEN : C_ORANGE, sh } };
-	int room = f == &f_med && 14 + gfx_text_w(f, t) + 8 <= 186 - tw - sw;
-	gfx_text_panel(14, NAME_Y, 180, 22, C_CARD, it, room ? (sh[0] ? 3 : tn[0] ? 2 : 1) : 1);
+		{ &f_small, (int16_t)(186 - mw - tw), NAME_Y + 4, C_CYAN, tn }, { &f_med, (int16_t)(186 - mw - tw - sw), NAME_Y, sh[0] == '+' ? C_GREEN : C_ORANGE, sh } };
+	int room = f == &f_med && 14 + gfx_text_w(f, t) + 8 <= 186 - mw - tw - sw;
+	gfx_text_panel(14, NAME_Y, 180 - mw, 22, C_CARD, it, room ? (sh[0] ? 3 : tn[0] ? 2 : 1) : 1);
+	if (mark) home_mark_draw(mark, 194 - mw, NAME_Y, 22);
 	gfx_round(194, NAME_Y + 5, 12, 12, 6, rv.tx ? C_RED : rv.rx ? C_GREEN : C_CARD, C_CARD);
 }
 

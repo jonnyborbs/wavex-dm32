@@ -130,9 +130,13 @@ int radio_measure(uint32_t hz);		// one signal reading on hz (dBm), the receiver
 void radio_scan(int on);
 void radio_scan_mode(int m);		// 0 resume 3 s after the signal, 1 after 5 s anyway, 2 stop on a signal
 void radio_scan_skip(int dir);		// while scanning: on at once, this way (Up / Down)
-void radio_scan_lockout(void);		// while scanning: this one out until power-off
+void radio_scan_lockout(void);		// while scanning: this one out until power-off, shown for 3 s, then on
+int radio_scan_showing(void);		// 1: showing the one * just skipped (* again: for good), 2: * was pressed again
 int radio_scan_lockouts(void);
 void radio_scan_unlock_all(void);
+// #284: is this channel out of the scans for now (* while scanning, by frequency, so others on it are too), and back in
+int radio_chan_skip_now(int z, int i);
+void radio_chan_skip_now_set(int z, int i, int on);
 int radio_scanning(void);
 // Dual watch: also listens to side B
 void radio_force_fm(int on);		// EA7JRS: FM on the frequency while an app decodes its audio (no digital mode, dual watch, scan)

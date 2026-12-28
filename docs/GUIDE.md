@@ -166,7 +166,7 @@ Tick the zones you use with <kbd>0</kbd> in the zone list: a box at the left of 
 | <kbd>3</kbd> <kbd>9</kbd> | A page up or down. |
 | <kbd>1</kbd> | Find a channel by name, in every zone. |
 | <kbd>7</kbd> | The priority channel (on or off). It is used when Settings \> Scan & more \> Priority ch. is On. |
-| <kbd>4</kbd> | Leave the channel out of scans, or put it back ("skip" shows on the row). |
+| <kbd>4</kbd> | Leave the channel out of scans. Each press steps on: until power-off (an orange stopwatch on the row; every channel on that frequency), for good ("skip" on the row), back in. Repeaters and the old radio's zones have no "for good". |
 | <kbd>&#35;</kbd> | Your zones: edit the channel. Memories: rename it. |
 | <kbd>5</kbd> | Your zones: add a channel after this one, from what the radio is on now. |
 | <kbd>&#42;</kbd> | Your zones: delete (press twice). Memories: delete. |
@@ -231,7 +231,7 @@ The [zone editor](https://wavexradio.com/dm32/zones) makes zones and channels, i
 On the VFO the name line says VFO-A or VFO-B, and at its right shows the repeater shift (+ / -) and, in FM, the tone in use: T (sent), TSQ (sent and listened for), SQL (listened for) or DCS. A channel shows them too when its name leaves room.
 
 - <kbd>Up</kbd> / <kbd>Down</kbd>: on to the next one, that way.
-- <kbd>&#42;</kbd>: skip this channel until the radio is turned off ("Skipped. \* again: for good"); <kbd>&#42;</kbd> again within 3 s leaves it out for good.
+- <kbd>&#42;</kbd>: skip this channel until the radio is turned off ("Skipped. \* again: for good"); <kbd>&#42;</kbd> again within 3 s leaves it out for good. The skipped channel stays on the screen, muted, for those 3 s; then the scan goes on (Up / Down: at once).
 - <kbd>4</kbd> in a channel list leaves a channel out, or puts it back.
 - Settings \> Scan & more: **Resume** (Carrier, 5 s, Stop), **Scan** (This zone, My zones, All zones), **Priority ch.**, **Scan at start**.
 
@@ -696,7 +696,7 @@ There are no channels to go back to: write zones from the [zone editor](https://
 <details>
 <summary>Scan skips channels or never stops</summary>
 
-Channels left out with <kbd>&#42;</kbd> (for good) or <kbd>4</kbd> show "skip" in the list: <kbd>4</kbd> puts them back. Check Settings \> Scan & more \> Scan (which zones) and Resume.
+Channels left out with <kbd>&#42;</kbd> (for good) or <kbd>4</kbd> show "skip" in the list, and those skipped until power-off an orange stopwatch (on the home screen: S, or the stopwatch): <kbd>4</kbd> steps through both and back to none. Check Settings \> Scan & more \> Scan (which zones) and Resume.
 
 </details>
 
