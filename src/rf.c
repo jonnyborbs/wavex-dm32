@@ -404,6 +404,9 @@ void rf_hush(int on)
 	hushed = (uint8_t)(on != 0);
 	if (open_now && !peek_mute) pin_out(PIN_AMP, !hushed);
 }
+// A chime turns the amplifier on: while hushed, the receiver's audio is kept out of it. (The decoders wait for the main
+// loop meanwhile in any case)
+void rf_chime(int on) { if (hushed && open_now && !peek_mute && decode_route) c7_play(!on); }
 // 1.7 (Discord: popping while scanning DMR; GitHub #168: dual watch played a DMR side B as FM): the scan and dual
 // watch look at a digital channel on plain FM, for its carrier. The squelch still opens there, but the speaker stays
 // off: it played the 4FSK as a pop or buzz until the channel's decoder took over. Every tune ends the look

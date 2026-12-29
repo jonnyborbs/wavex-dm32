@@ -301,10 +301,10 @@ int main(int argc, char **argv)
 			if (!strcmp(t, "fmtx")) { extern int sim_fm_keys; printf("%d|", sim_fm_keys); sim_fm_keys = 0; continue; }
 			if (!strcmp(t, "autotx")) { extern int sim_dmr_keys, sim_dmr_pos; printf("%d/%d|", sim_dmr_keys, sim_dmr_pos); sim_dmr_keys = sim_dmr_pos = 0; continue; }
 			// tests: a signal on the APRS frequency, "air:p,v400,p": packets (p; z zeros and n nearly nothing for a preamble),
-			// voice (v<ms>), an unmodulated carrier (c<ms>) and gaps (g<ms>), prints "<ms heard>/<ms on the air>" for each,
+			// voice (v<ms>), an unmodulated carrier (c<ms>), static with the squelch still open (s<ms>) and gaps (g<ms>), prints "<ms heard>/<ms on the air>" for each,
 			// then the packets read
 			if (!strncmp(t, "air:", 4)) {
-				extern int16_t sim_air[]; extern int sim_air_now, sim_air_got; int sim_speaker(void); void sim_station(int, uint32_t, int); void sim_stations(int);
+				extern int16_t sim_air[]; extern int sim_air_now, sim_air_got, sim_static; int sim_speaker(void); void sim_station(int, uint32_t, int); void sim_stations(int);
 				uint32_t rd = afsk_stats.frames[0];
 				static uint8_t f[200], bits[600]; double ph = 0, bt = 0; int n = 0, k = 0, seg[16], end[16];
 				for (char *q = t + 4; q && *q && k < 16; q = strchr(q, ',') ? strchr(q, ',') + 1 : 0, k++) {
@@ -319,6 +319,7 @@ int main(int argc, char **argv)
 					} else for (int i = 0; i < ms * 8 && n < 8000 * 12; i++) {	// (voice: a pitch that glides, with its harmonics)
 						ph += (130 + 40 * __builtin_sin(i / 2500.0)) * 6.2831853 / 8000; double v = 0;
 						if (*q == 'v') for (int h = 1; h < 20; h++) v += __builtin_sin(ph * h) * (h % 5 == (i / 1600) % 5 ? 900 : 200);
+						if (*q == 's') v = rand() % 16000 - 8000;
 						sim_air[n++] = (int16_t)v;
 					}
 					end[k] = n;
@@ -326,11 +327,11 @@ int main(int argc, char **argv)
 				sim_air_now = sim_air_got = 0; air_open = 0;
 				for (int j = 0, a = 0; j < k; a = end[j++]) {
 					if (seg[j] == 'g') sim_stations(0); else { sim_station(0, radio_aprs_hz(), -60); sim_stations(1); }
-					int heard = 0;
+					int heard = 0; sim_static = seg[j] == 's';
 					while (sim_air_now + 80 <= end[j]) { sim_air_now += 80; radio_tick(10); ui_tick(10); heard += sim_speaker() ? 10 : 0; air_open += rf.open && rf.hz == radio_aprs_hz() ? 10 : 0; }
 					if (seg[j] != 'g') printf("%d/%d ", heard, (end[j] - a) / 80 * 10);
 				}
-				sim_stations(0); for (int i = 0; i < 60; i++) { sim_air_now += 80; radio_tick(10); ui_tick(10); }
+				sim_static = 0; sim_stations(0); for (int i = 0; i < 60; i++) { sim_air_now += 80; radio_tick(10); ui_tick(10); }
 				printf("%u read|", (unsigned)(afsk_stats.frames[0] - rd));
 				continue;
 			}

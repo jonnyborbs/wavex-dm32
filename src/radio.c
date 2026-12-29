@@ -1892,15 +1892,19 @@ static int aprs_muted(void) { return aprs_cfg.quiet == 1 || (aprs_cfg.quiet == 2
 // A packet's first tenth of a second was heard before it was known for one. So with packets muted, a signal on the APRS
 // frequency starts with the speaker off: no packet in its first APRS_WAIT ms and it is a voice, heard from there until
 // the carrier has been gone for 0.3 s (a short fade doesn't start the wait again). The squelch reads open meanwhile
-// (rf.open), so nothing of ours is sent over it. Monitor doesn't wait
+// (rf.open), so nothing of ours is sent over it. Monitor doesn't wait. Only time with a signal there counts: on a noisy
+// channel the squelch holds for a while after a packet, and that static was taken for a voice. A packet ends a voice
 #define APRS_WAIT 500
 static void aprs_wait(int on, uint32_t gone_ms, uint32_t ms)
 {
 	static uint32_t held; static uint8_t voice;
 	if (!on || gone_ms >= 300) { held = 0; voice = 0; }
 	else if (!voice && afsk_tones()) aprs_rx_busy = 1;	// (one with no flags seen)
-	if (aprs_rx_busy) held = 0;
-	else if (on && rf.carrier && !voice && (held += ms) >= APRS_WAIT) voice = 1;
+	if (aprs_rx_busy) { held = 0; voice = 0; }
+	else if (on && rf.carrier && !voice) {
+		if (rf.noise >= 43) held = held > ms ? held - ms : 0;	// (an empty channel's reading: SQ 1 wouldn't open on it)
+		else if ((held += ms) >= APRS_WAIT) voice = 1;
+	}
 	rf_hush((aprs_rx_busy && aprs_muted()) || (on && !voice && !mon));	// (never rf_mute: the receiver goes on as if it were heard)
 }
 int radio_aprs_rx_busy(void) { return aprs_rx_busy; }

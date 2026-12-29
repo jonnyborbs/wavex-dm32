@@ -226,7 +226,12 @@ int main(void)
 		{	// the receiver can't tell: a packet was missed when its mute reached further than the speaker
 			static char h0[9000], h1[9000]; int a0 = packet(0, h0), a1 = packet(1, h1);
 			check(N("rf_hush: a packet heard or not: the same squelch, audio route and chip writes; only the amplifier off"), a0 == 60 && !a1 && !strcmp(h0, h1), h1);
-			carrier();
+			// a chime while hushed: the receiver's audio out of it, then back for the decoders; heard, nothing changes
+			quiet(); polls(40); rf_tune(144390000, 1, 0); rf_decode(1); rf_hush(1); carrier(); polls(5);
+			int c0 = c7_playing; rf_chime(1); int c1 = c7_playing; rf_chime(0); int c2 = c7_playing;
+			rf_hush(0); rf_chime(1); int c3 = c7_playing; rf_chime(0);
+			check(N("rf_chime: hushed, the receiver's audio is off for the chime and back after it; heard, left alone"), c0 && !c1 && c2 && c3 && c7_playing && pins[PIN_AMP & 127], "");
+			rf_decode(0);
 		}
 		rf_tune(146550000, 1, 0); polls(3);
 		check(N("rf_hush: a tune ends it"), rf.open && pins[PIN_AMP & 127], "");

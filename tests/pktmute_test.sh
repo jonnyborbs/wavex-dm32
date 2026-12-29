@@ -20,6 +20,10 @@ check "after 0.5 s of nothing: a new signal, half a second again" "$(run "pktsou
 check "a voice heard straight after a packet" "$(run "pktsound:1 $CH air:p,g500,v2000")" "0/780 1490/2000 1 read|"
 # muted or not, the receiver works the same: the squelch read shut for the length of a muted packet, so dual watch took
 # the channel for idle and looked at the other side in the middle of one (a second after it was known for a packet)
+# on a noisy channel the squelch holds for up to 2 s after a packet: that static was taken for a voice after half a second
+check "static after a packet, the squelch still open: heard with On only" "$(run "pktsound:0 $CH air:p,s1900")$(run "pktsound:1 $CH air:p,s1900")$(run "pktsound:2 $APP air:p,s1900")" "770/780 1900/1900 1 read|0/780 0/1900 1 read|0/780 0/1900 1 read|"
+check "a carrier for 0.7 s, a packet, then static: silent from the packet on" "$(run "pktsound:1 $CH air:c700,p,s1900" | cut -d' ' -f3-)" "0/1900 1 read|"
+check "a voice after the static: heard after half a second" "$(run "pktsound:1 $CH air:p,s600,v2000" | cut -d' ' -f2-)" "0/600 1490/2000 1 read|"
 PP="air:p,p,p airopen"; H="770/780 790/780 790/780 2 read|23|"; Q="0/780 0/780 0/780 2 read|23|"
 check "the squelch stays open for a packet: On, Off, Off in app" "$(run "pktsound:0 $CH $PP")$(run "pktsound:1 $CH $PP")$(run "pktsound:2 $APP $PP")" "$H$Q$Q"
 DUAL="vfo:145500000 tap:* t:100 vfo:144390000 t:500 dual:1 t:20"
