@@ -826,12 +826,13 @@ void aprs_star_tick(uint32_t ms, int held_key)
 	if (!star_fired && (t += ms) >= 800) { star_fired = 1; const char *w = radio_beacon(); if (w[0] == 'B' || w[0] == 'P') aprs_msg_beacon(w[0] == 'P'); aprs_msgs_draw(0); ui_toast(w); }	// "Beacon sent", "Position sent over DMR" (radio_beacon)
 }
 // #280: P1 / P2 under Messages: your own messages from the PC, or WaveX's (canned.c), after what is typed: press again
-// and the next one takes its place, until a key types or deletes. One that would be cut short is passed over
+// and the next one takes its place, until a key types or deletes; from there P2 starts at
+// the first again and P1 at the last, so each is always as many presses away. One that would be cut short is passed over
 static int can_at = -1;			// where the one being stepped through starts in aprs_comp (-1: none, the next is added at the end)
 static void aprs_canned(int dir)
 {
 	static int qi = -1; static char to_was[10], to_can[10], to_add[10]; int nq = canned_count(), at = can_at < 0 ? aprs_clen : can_at, i = qi, n; canned_t c;
-	if (i >= nq) i = -1;
+	if (i >= nq || can_at < 0) i = -1;
 	for (n = 0; n < nq; n++) {
 		i = dir > 0 ? (i + 1) % nq : i <= 0 ? nq - 1 : i - 1;
 		if (!canned_get(i, &c)) return;

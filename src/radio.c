@@ -1910,7 +1910,7 @@ void radio_set_aprs_hz(uint32_t hz) { if (hz >= 144000000 && hz <= 148000000) ap
 uint32_t radio_aprs_hz(void) { return aprs_freq; }
 // 1.5: a packet coming in on the APRS frequency, while the decoder has the audio (afsk_busy) and a carrier is there:
 // APRS setup's Packet sound Off (or Off in app) keeps it off the speaker (Discord: "is there no APRS mute?"), as a text's warble is.
-// Muted, the squelch reads shut (rf.open): our own sends take this as the channel busy instead
+// Muted, the squelch still reads open (rf.open: rf_hush); our own sends take this as the channel busy too
 static uint8_t aprs_rx_busy;
 // Packets off the speaker now: Packet sound Off, or Off in app with the APRS app open (outside it the audio is left
 // alone: a sound card on the speaker jack, a Digirig, needs it)
@@ -1918,16 +1918,20 @@ static int aprs_muted(void) { return aprs_cfg.quiet == 1 || (aprs_cfg.quiet == 2
 // A packet's first tenth of a second was heard before it was known for one. So with packets muted, a signal on the APRS
 // frequency starts with the speaker off: no packet in its first APRS_WAIT ms and it is a voice, heard from there until
 // the carrier has been gone for 0.3 s (a short fade doesn't start the wait again). The squelch reads open meanwhile
-// (rf.open), so nothing of ours is sent over it. Monitor doesn't wait
+// (rf.open), so nothing of ours is sent over it. Monitor doesn't wait. Only time with a signal there counts: on a noisy
+// channel the squelch holds for a while after a packet, and that static was taken for a voice. A packet ends a voice
 #define APRS_WAIT 500
 static void aprs_wait(int on, uint32_t gone_ms, uint32_t ms)
 {
 	static uint32_t held; static uint8_t voice;
 	if (!on || gone_ms >= 300) { held = 0; voice = 0; }
 	else if (!voice && afsk_tones()) aprs_rx_busy = 1;	// (one with no flags seen)
-	if (aprs_rx_busy) held = 0;
-	else if (on && rf.carrier && !voice && (held += ms) >= APRS_WAIT) voice = 1;
-	rf_hush(on && !voice && !mon);
+	if (aprs_rx_busy) { held = 0; voice = 0; }
+	else if (on && rf.carrier && !voice) {
+		if (rf.noise >= 43) held = held > ms ? held - ms : 0;	// (an empty channel's reading: SQ 1 wouldn't open on it)
+		else if ((held += ms) >= APRS_WAIT) voice = 1;
+	}
+	rf_hush((aprs_rx_busy && aprs_muted()) || (on && !voice && !mon));	// (never rf_mute: the receiver goes on as if it were heard)
 }
 int radio_aprs_rx_busy(void) { return aprs_rx_busy; }
 // 1.5 (PR #86, EA7JRS): the duty cycle. The FCC grant allows the radio at most 50 % on the air (RF exposure, averaged
@@ -1966,10 +1970,10 @@ static void pump(uint32_t ms)
 	if (rf.carrier) no_carrier_ms = 0; else if (no_carrier_ms < 60000) no_carrier_ms += ms;
 	aprs_rx_busy = (uint8_t)(dec_on && (want & DEC_APRS) && afsk_busy() && no_carrier_ms < 300);
 	aprs_wait(dec_on && (want & DEC_APRS) && rf.hz == aprs_freq && !digital_now() && aprs_muted(), no_carrier_ms, ms);
-	{					// off the speaker: a text's warble (1.2), a packet with Packet sound Off (1.5)
+	{					// off the speaker: a text's warble (1.2)
 		static int hushed;
-		int ht = (want & DEC_TEXT) && wxtext_hush(), h = ht || (aprs_rx_busy && aprs_muted());
-		if (h != hushed || h) { hushed = h; rf_mute(h); }
+		int ht = (want & DEC_TEXT) && wxtext_hush();
+		if (ht != hushed || ht) { hushed = ht; rf_mute(ht); }
 		// texts in the background: replies and our messages go out from here
 		if ((want & DEC_TEXT) && wxtext_poll(ms, rf.open && !ht)) { text_send_now(); return; }
 	}
@@ -1982,7 +1986,7 @@ static void pump(uint32_t ms)
 	if (want & DEC_APRS) aprs_samples(buf, n);
 	if (want & DEC_PAGER) pager_feed(buf, n);
 	if (want & DEC_SSTV) sstv_samples(buf, n);
-	if ((want & DEC_AUDIO) && rf.open) net_audio(buf, n);	// only while the squelch is open
+	if ((want & DEC_AUDIO) && rf.open && !(aprs_rx_busy && aprs_muted())) net_audio(buf, n);	// only while the squelch is open
 	if (want & DEC_SIG) an_samples(buf, n);
 	if (want & DEC_SAME) same_samples(buf, n);
 	if (want & DEC_TEXT) wxtext_samples_hp(buf, n);
