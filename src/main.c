@@ -8,6 +8,7 @@
 #include "board.h"
 #include "gfx.h"
 #include "gps.h"
+#include "voice.h"
 #include "rf.h"
 #include "radio.h"
 #include "led.h"
@@ -187,6 +188,7 @@ int main(void)
 	port_init();		// the cable: PC link, hotspot or KISS
 	read_battery();
 	gps_power(ui_gps_on());
+	voice_tick = gps_sample; voice_init();	// #282: the GPS read every 2 ms, whatever the main loop is at
 	ui_redraw();
 	backlight(1);
 	// 1.1: a restart after a crash says so; the watchdog (Settings > Watchdog) unless SK2 is held at power-on

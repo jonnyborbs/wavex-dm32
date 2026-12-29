@@ -54,8 +54,8 @@ extern gps_t gps;
 void gps_byte(char c);		// feed one received character
 void gps_power(int on);
 void gps_poll(void);		// read whatever the module has sent
-// #282: the UART holds only a few bytes (16 ms of them, if 16): gps_sample, called from inside the slow work too, puts
-// them in a queue (gps_rx), and gps_poll reads the queue from the main loop
+// #282: the UART holds only a few bytes (16 ms of them, if 16): gps_sample, called every 2 ms from an interrupt and from
+// inside the slow work, puts them in a queue (gps_rx), and gps_poll reads the queue from the main loop
 void gps_sample(void);
 void gps_rx(char c);
 int gps_rx_get(void);		// the next one, -1 none
