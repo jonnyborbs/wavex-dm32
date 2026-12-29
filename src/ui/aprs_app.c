@@ -51,7 +51,8 @@ void aprs_ui_init(ui_list_t *list) { aprs_ui.list = list; }
 static int aprs_map_team;		// the map with only the group's stations: the GM radar
 static int aprs_map, aprs_range;	// 1.1.3: the map (0); aprs_range: index into map_km (0: automatic)
 static int aprs_info_i;			// the station on the card
-static char aprs_to[10], aprs_comp[68];
+#define APRS_COMP 67			// a message's longest text
+static char aprs_to[10], aprs_comp[APRS_COMP + 1];
 static int aprs_clen;
 void aprs_sim_comp(char *o) { char *p = put_s(o, aprs_to); *p++ = ':'; strcpy(p, aprs_comp); }	// (tests: sim.c)
 static char *aed_buf; static int aed_max, aed_kind;	// AV_EDIT: 0 a text (comment, status), 1 a callsign
@@ -824,6 +825,35 @@ void aprs_star_tick(uint32_t ms, int held_key)
 	if (held_key != K_STAR) { star_up(); return; }
 	if (!star_fired && (t += ms) >= 800) { star_fired = 1; const char *w = radio_beacon(); if (w[0] == 'B' || w[0] == 'P') aprs_msg_beacon(w[0] == 'P'); aprs_msgs_draw(0); ui_toast(w); }	// "Beacon sent", "Position sent over DMR" (radio_beacon)
 }
+// #280: P1 / P2 under Messages: your own messages from the PC, or WaveX's (canned.c), after what is typed: press again
+// and the next one takes its place, until a key types or deletes. One that would be cut short is passed over
+static int can_at = -1;			// where the one being stepped through starts in aprs_comp (-1: none, the next is added at the end)
+static void aprs_canned(int dir)
+{
+	static int qi = -1; static char to_was[10], to_can[10], to_add[10]; int nq = canned_count(), at = can_at < 0 ? aprs_clen : can_at, i = qi, n; canned_t c;
+	if (i >= nq) i = -1;
+	for (n = 0; n < nq; n++) {
+		i = dir > 0 ? (i + 1) % nq : i <= 0 ? nq - 1 : i - 1;
+		if (!canned_get(i, &c)) return;
+		if (at + (int)strlen(c.text) <= APRS_COMP) break;
+	}
+	if (n == nq) { ui_toast("No room for a canned message"); return; }
+	qi = i;
+	if (!at) {
+		// one with a recipient fills that in too; the next one without puts back who was chosen before, so it doesn't
+		// go to the last one's
+		int by_can = to_can[0] && !strcmp(aprs_to, to_can);
+		if (c.to[0]) { if (!by_can) strcpy(to_was, aprs_to); strcpy(aprs_to, c.to); }
+		else if (by_can) strcpy(aprs_to, to_was);
+		strcpy(to_can, c.to);
+	} else {
+		// added to a message: that goes where it was going; its recipient is taken only if nobody is chosen
+		if (can_at < 0) to_add[0] = 0;
+		if (!strcmp(aprs_to, to_add)) { strcpy(aprs_to, c.to); strcpy(to_add, c.to); strcpy(to_can, c.to); to_was[0] = 0; }
+	}
+	can_at = at;
+	strcpy(aprs_comp + at, c.text); aprs_clen = at + (int)strlen(c.text);
+}
 void aprs_key(int k)
 {
 	if (star_wait && k != K_STAR) star_up();	// the next key pressed before the tick saw * let go
@@ -892,30 +922,20 @@ void aprs_key(int k)
 		return;
 	}
 	if (aprs_ui.view == AV_MSGS) {
-		if (aprs_type(k, aprs_comp, &aprs_clen, 67, 0)) { aprs_msgs_draw(0); return; }
+		if (aprs_type(k, aprs_comp, &aprs_clen, APRS_COMP, 0)) { can_at = -1; aprs_msgs_draw(0); return; }
 		aed_tapkey = -1;
-		if (k == K_HASH && aprs_clen) { aprs_comp[--aprs_clen] = 0; aprs_msgs_draw(0); return; }
+		if (k == K_HASH && aprs_clen) { aprs_comp[--aprs_clen] = 0; can_at = -1; aprs_msgs_draw(0); return; }
 		if (k == K_STAR) { if (!star_wait) { star_wait = 1; star_fired = 0; } return; }		// aprs_star_tick
 		if (k == K_UP || k == K_DOWN) { aprs_next_to(k == K_DOWN ? 1 : -1); aprs_msgs_draw(0); return; }
 		if (k == K_P1 || k == K_P2) {
-			// #280: your own from the PC, or WaveX's (canned.c). One with a recipient fills that in too; the next one
-			// without puts back who was chosen before, so it doesn't go to the last one's
-			static int qi = -1; static char to_was[10], to_can[10]; int nq = canned_count(); canned_t c;
-			if (qi >= nq) qi = -1;
-			qi = k == K_P2 ? (qi + 1) % nq : qi <= 0 ? nq - 1 : qi - 1;
-			if (!canned_get(qi, &c)) return;
-			int by_can = to_can[0] && !strcmp(aprs_to, to_can);
-			if (c.to[0]) { if (!by_can) strcpy(to_was, aprs_to); strcpy(aprs_to, c.to); }
-			else if (by_can) strcpy(aprs_to, to_was);
-			strcpy(to_can, c.to);
-			strcpy(aprs_comp, c.text); aprs_clen = (int)strlen(aprs_comp);
+			aprs_canned(k == K_P2 ? 1 : -1);
 			aprs_msgs_draw(0); return;
 		}
 		if (k == K_OK) {
 			if (!aprs_to[0]) { ui_toast("Who to? Press *"); return; }
 			if (!aprs_clen) return;
 			if (!saved.call[0]) { ui_toast("Set your callsign first (9: Setup)"); return; }
-			if (aprs_msg_send(aprs_to, aprs_comp)) { aprs_clen = 0; aprs_comp[0] = 0; aprs_msgs_draw(0); }
+			if (aprs_msg_send(aprs_to, aprs_comp)) { aprs_clen = 0; aprs_comp[0] = 0; can_at = -1; aprs_msgs_draw(0); }
 			else ui_toast("Not a callsign: press *");
 		}
 		return;
