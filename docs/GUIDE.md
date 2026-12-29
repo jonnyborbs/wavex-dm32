@@ -424,7 +424,7 @@ Stations heard with their distance, and your own beacons. It transmits on the AP
 
 - <kbd>OK</kbd>: the station's card. <kbd>1</kbd>: messages. <kbd>2</kbd>: My beacon. <kbd>5</kbd>: your group. <kbd>0</kbd>: the map. <kbd>9</kbd>: setup (Packet sound Off keeps packets off the speaker).
 - <kbd>P2</kbd>: send a beacon now. <kbd>&#42;</kbd>: your call sign. <kbd>&#35;</kbd>: how often it beacons (2 to 60 minutes, After TX, Smart). On a station's card, <kbd>9</kbd> takes it off the list.
-- In Messages, <kbd>P1</kbd> / <kbd>P2</kbd> step through canned messages (QSL, 73, QRV? ...); <kbd>OK</kbd> sends the one shown. Put your own there, up to 20, with "Canned APRS messages" on the installer page: each can carry the call sign it goes to, so one press fills in both (for services like EMAIL-2). One without goes to whoever you have chosen.
+- In Messages, <kbd>P1</kbd> / <kbd>P2</kbd> step through canned messages (QSL, 73, QRV? ...); <kbd>OK</kbd> sends the one shown. With something typed already, they add it at the end instead, and step through what is added there: a canned "@ ", a call sign typed after it, then a canned " good luck". Typing or deleting keeps what is there, and the next press adds after it (one too long to fit is passed over). Put your own there, up to 20, with "Canned APRS messages" on the installer page: each can carry the call sign it goes to, so one press fills in both (for services like EMAIL-2). One without goes to whoever you have chosen; one added to a message doesn't change who that goes to.
 - In Messages, <kbd>&#42;</kbd>: who to write to. Hold it for 0.8 s: send a position beacon now; what you have typed stays, and the beacon is in the list with a map pin (the last three).
 
 <table>

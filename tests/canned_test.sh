@@ -25,6 +25,29 @@ check "a recipient typed after a canned one stays" "$(run "p2 p2 * # # # # # # #
 check "round the end, and the longest" "$(run "p1 aprscomp p2 aprscomp")" ":$(printf 'x%.0s' $(seq 67))|OTA:CQ|"
 check "it can be changed before sending" "$(run "p2 p2 p2 # # 2 aprscomp")" ":QRT, A|"
 check "spaces at its start and end are kept, typing goes on after them" "$(run "p1 p1 aprscomp 2 aprscomp")" ": QTH |: QTH A|"
+# P1 / P2 with something typed: added at its end, the next press swaps only that; typing or deleting keeps it
+python3 - "$tmp/o.bin" <<'PY'
+import sys
+l = [('OTA', '@  '), ('', ' good luck with your op'), ('EMAIL-2', ' 73'), ('', 'y' * 60)]
+b = bytearray(b'\xFF' * 4096); b[0:16] = b'WXQT' + bytes([len(l), 1, 80]) + bytes(9)
+for i, (to, t) in enumerate(l): b[16 + 80 * i:96 + 80 * i] = to.encode().ljust(10, b'\0') + t.encode().ljust(70, b'\0')
+open(sys.argv[1], 'wb').write(b)
+PY
+C="$tmp/o.bin"; W=t:1300			# (W: past the keys' multi-tap, which stands still while a pop-up shows)
+M="$M t:4000"
+CALL="8 0 0 2 $W 2 2 2 $W 2 5 5 5 $W 5 5 5"	# T0ACALL
+check "a canned one, a call typed, the next one after it; still to the first one's" "$(run "p2 aprscomp $CALL aprscomp p2 aprscomp")" "OTA:@  |OTA:@  T0ACALL|OTA:@  T0ACALL good luck with your op|"
+check "again: only what was added changes, both ways, one too long passed over" "$(run "p2 $CALL p2 p2 aprscomp p1 aprscomp p2 p2 aprscomp")" "OTA:@  T0ACALL 73|OTA:@  T0ACALL good luck with your op|OTA:@  T0ACALL@  |"
+check "typed text first, and then more after what was added" "$(run "2 p2 aprscomp 3 aprscomp p2 aprscomp")" "OTA:A@  |OTA:A@  D|OTA:A@  D good luck with your op|"
+check "deleting keeps the rest: the next goes after it" "$(run "2 p2 p2 # # # aprscomp p2 aprscomp")" ":A good luck with your|EMAIL-2:A good luck with your 73|"
+check "nobody chosen: the added one's recipient, not a later one's without" "$(run "2 p2 aprscomp p2 aprscomp p2 aprscomp")" "OTA:A@  |:A good luck with your op|EMAIL-2:A 73|"
+check "somebody chosen: kept whatever is added" "$(run "$TO 2 p2 aprscomp p2 p2 aprscomp")" "A:A@  |A:A 73|"
+check "a recipient changed in between: kept, the added one still swapped" "$(run "2 p2 * # # # 2 ok p2 aprscomp p2 aprscomp")" "A:A good luck with your op|A:A 73|"
+check "all deleted: from the start again" "$(run "2 p2 # # # # p2 aprscomp")" ": good luck with your op|"
+check "sent: the next starts a new message" "$(run "p2 2 p2 ok t:300 aprslist aprscomp p2 aprscomp")" "@  A good luck with your op|OTA:|EMAIL-2: 73|"
+LONG="p1"; for i in 1 2 3 4 5 6 7; do LONG="$LONG 2 $W"; done	# 60 + 7: full
+check "no room for any: nothing changes" "$(run "$LONG p2 aprscomp p1 aprscomp")" ":$(printf 'y%.0s' $(seq 60))AAAAAAA|:$(printf 'y%.0s' $(seq 60))AAAAAAA|"
+C="$tmp/c.bin"
 # * pressed: who to write to; held 0.8 s: a position beacon (one FM transmission), what is typed stays
 check "* held: one beacon, still in Messages with the text" "$(run "gps p2 fmtx hold:* t:300 fmtx aprscomp t:6000 2 aprscomp")" "0|1|OTA:CQ|OTA:CQA|"
 check "* pressed: the recipient, no beacon" "$(run "gps p2 tap:* t:200 # # # 2 ok fmtx aprscomp")" "0|A:CQ|"
