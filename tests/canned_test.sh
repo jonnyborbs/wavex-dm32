@@ -51,6 +51,10 @@ check "after deleting, and after sending: from the first" "$(run "2 p2 p2 # p2 a
 LONG="p1"; for i in 1 2 3 4 5 6 7; do LONG="$LONG 2 $W"; done	# 60 + 7: full
 check "no room for any: nothing changes" "$(run "$LONG p2 aprscomp p1 aprscomp")" ":$(printf 'y%.0s' $(seq 60))AAAAAAA|:$(printf 'y%.0s' $(seq 60))AAAAAAA|"
 C="$tmp/c.bin"
+# # pressed: the last character; held 0.8 s: the whole message
+check "# held: all of it, who it goes to stays; then P2 from the first" "$(run "p2 p2 2 hold:# aprscomp p2 aprscomp")$(run "$TO 2 $W 2 hold:# aprscomp 2 aprscomp")" "EMAIL-2:|OTA:CQ|A:|A:A|"
+check "# pressed: one character each time" "$(run "p2 2 tap:# aprscomp tap:# aprscomp")" "OTA:CQ|OTA:C|"
+check "# held with nothing typed, or let go and * held: nothing else happens" "$(run "$TO hold:# aprscomp")$(run "gps p2 2 tap:# hold:* t:300 fmtx aprscomp")" "A:|1|OTA:CQ|"
 # * pressed: who to write to; held 0.8 s: a position beacon (one FM transmission), what is typed stays
 check "* held: one beacon, still in Messages with the text" "$(run "gps p2 fmtx hold:* t:300 fmtx aprscomp t:6000 2 aprscomp")" "0|1|OTA:CQ|OTA:CQA|"
 check "* pressed: the recipient, no beacon" "$(run "gps p2 tap:* t:200 # # # 2 ok fmtx aprscomp")" "0|A:CQ|"
