@@ -21,9 +21,11 @@ static uint32_t first_t;			// decoded voice queued with nothing playing: since w
 static miclimit_t lim;			// the output limiter
 static volatile int playing, ready;
 
+void (*voice_tick)(void);
 static void t2_isr(void)
 {
 	(void)T2(0x0C);
+	if (voice_tick) voice_tick();
 	c7_audio_pump();			// 1.4: the receive audio's halves, taken here so none is lost (c7000.c)
 	if (!playing || head - tail < 32 || (C7(0x080) & (1u << 31))) return;
 	uint32_t t0 = board_ticks();

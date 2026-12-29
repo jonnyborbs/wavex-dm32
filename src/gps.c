@@ -330,9 +330,9 @@ int gps_good(void) { return gps.fix && gps.mode != 1 && (!gps.hdop10 || gps.hdop
 
 #define RXN 512			// half a second at 9600 baud: longer than a flash sector takes to erase
 static char rxq[RXN];
-static uint32_t rx_h, rx_t;		// (written and read by the main loop only, never from an interrupt)
-void gps_rx(char c) { if (rx_h - rx_t < RXN) rxq[rx_h++ & (RXN - 1)] = c; else gps.lost++; }
-int gps_rx_get(void) { return rx_t == rx_h ? -1 : (uint8_t)rxq[rx_t++ & (RXN - 1)]; }
+static volatile uint32_t rx_h, rx_t;	// (rx_h moved by gps_sample, also from an interrupt; rx_t by the main loop only)
+void gps_rx(char c) { if (rx_h - rx_t < RXN) { rxq[rx_h & (RXN - 1)] = c; WX_SYNC(); rx_h++; } else gps.lost++; }
+int gps_rx_get(void) { if (rx_t == rx_h) return -1; int c = (uint8_t)rxq[rx_t & (RXN - 1)]; WX_SYNC(); rx_t++; return c; }
 
 void gps_byte(char c)
 {

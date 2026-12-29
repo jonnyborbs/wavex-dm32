@@ -1,3 +1,3 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
-#define WAVEX_VERSION "1.8-KB0RB.6"
+#define WAVEX_VERSION "1.8-KB0RB.7"
