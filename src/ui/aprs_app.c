@@ -333,7 +333,7 @@ static void aprs_msgs_draw(int full)
 	char t[80];
 	if (full) {
 		app_title("APRS messages");
-		gfx_text_c(&f_tiny, SAFE_W / 2, 279, "P1 P2: canned   Hold *: beacon", C_DIM, C_BG);
+		gfx_text_c(&f_tiny, SAFE_W / 2, 279, "P1 P2: canned  Hold: * beacon # clear", C_DIM, C_BG);
 		gfx_text_c(&f_tiny, SAFE_W / 2, 294, "OK: send  #: delete  *: to  Up Dn: who", C_DIM, C_BG);
 	}
 	gfx_fill(0, 50, SAFE_W, 190, C_BG);
@@ -811,7 +811,9 @@ int aprs_back_key(void)		// Back inside the app: 1 if it stayed in the app
 	return 0;
 }
 // #280: * in Messages: pressed (it acts when let go), who to write to; held 0.8 s, a position beacon. What is typed stays
-static int star_wait, star_fired;
+// # there: pressed, the last character goes (at once); held 0.8 s, all of the message. Who it goes to stays
+static int star_wait, star_fired, hash_wait;
+static int can_at = -1;			// (aprs_canned) where the one being stepped through starts in aprs_comp (-1: none, the next is added at the end)
 static void star_up(void)
 {
 	star_wait = 0;
@@ -819,7 +821,9 @@ static void star_up(void)
 }
 void aprs_star_tick(uint32_t ms, int held_key)
 {
-	static uint32_t t;
+	static uint32_t t, ht;
+	if (!hash_wait || held_key != K_HASH || !ui_is_app(A_APRS) || aprs_ui.view != AV_MSGS) hash_wait = 0, ht = 0;
+	else if ((ht += ms) >= 800) { hash_wait = 0; aprs_clen = 0; aprs_comp[0] = 0; can_at = -1; aprs_msgs_draw(0); }
 	if (!star_wait) { t = 0; return; }
 	if (!ui_is_app(A_APRS) || aprs_ui.view != AV_MSGS) { star_wait = 0; return; }
 	if (held_key != K_STAR) { star_up(); return; }
@@ -828,7 +832,6 @@ void aprs_star_tick(uint32_t ms, int held_key)
 // #280: P1 / P2 under Messages: your own messages from the PC, or WaveX's (canned.c), after what is typed: press again
 // and the next one takes its place, until a key types or deletes; from there P2 starts at
 // the first again and P1 at the last, so each is always as many presses away. One that would be cut short is passed over
-static int can_at = -1;			// where the one being stepped through starts in aprs_comp (-1: none, the next is added at the end)
 static void aprs_canned(int dir)
 {
 	static int qi = -1; static char to_was[10], to_can[10], to_add[10]; int nq = canned_count(), at = can_at < 0 ? aprs_clen : can_at, i = qi, n; canned_t c;
@@ -925,7 +928,7 @@ void aprs_key(int k)
 	if (aprs_ui.view == AV_MSGS) {
 		if (aprs_type(k, aprs_comp, &aprs_clen, APRS_COMP, 0)) { can_at = -1; aprs_msgs_draw(0); return; }
 		aed_tapkey = -1;
-		if (k == K_HASH && aprs_clen) { aprs_comp[--aprs_clen] = 0; can_at = -1; aprs_msgs_draw(0); return; }
+		if (k == K_HASH && aprs_clen) { aprs_comp[--aprs_clen] = 0; can_at = -1; hash_wait = 1; aprs_msgs_draw(0); return; }	// (held: aprs_star_tick)
 		if (k == K_STAR) { if (!star_wait) { star_wait = 1; star_fired = 0; } return; }		// aprs_star_tick
 		if (k == K_UP || k == K_DOWN) { aprs_next_to(k == K_DOWN ? 1 : -1); aprs_msgs_draw(0); return; }
 		if (k == K_P1 || k == K_P2) {
