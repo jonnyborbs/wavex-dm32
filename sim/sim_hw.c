@@ -37,7 +37,10 @@ void rf_poll(int sq)
 	rf.carrier = (uint8_t)want; rf.open = (uint8_t)(want && (!sim_rtone || rf.am || monitor));
 	rf.rssi_raw = (uint16_t)((rf.dbm + 160) * 2);
 }
-void rf_mute(int m) {}
+static int sim_mute, sim_hush;
+void rf_mute(int m) { sim_mute = m; }
+void rf_hush(int on) { sim_hush = on; }
+int sim_speaker(void) { return rf.open && !sim_mute && !sim_hush; }	// tests: the audio is on the speaker
 void rf_peek_mute(int on) { (void)on; }
 int rf_level(void) { return fake(at); }
 void rf_quick_tune(uint32_t hz) { at = hz; }
@@ -171,7 +174,13 @@ int sim_mic_adc = 90;	// 1.5: the mic level on ADC channel 1 (tests: "vox:<level
 int adc_poll(int ch) { return ch == 1 ? sim_mic_adc : -1; }
 void c7_fm_rx(int w) {}
 void c7_play(int on) {}
-int c7_audio_half(int16_t *o) { return 0; }
+// tests ("air:" in sim.c): received audio, 8 kHz, handed over in halves of 256 samples as the radio's interrupt does
+int16_t sim_air[8000 * 14]; int sim_air_now, sim_air_got;
+int c7_audio_half(int16_t *o)
+{
+	if (sim_air_now - sim_air_got < 256) return 0;
+	memcpy(o, sim_air + sim_air_got, 512); sim_air_got += 256; return 256;
+}
 uint32_t board_ticks(void) { return 0; }
 uint32_t millis(void) { return 0; }	// 1.3.1 (ui_pc_note: the PC notes are drawn on the radio only)
 int sim_codec; int codec_ready(void) { return sim_codec; }
