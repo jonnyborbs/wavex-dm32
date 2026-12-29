@@ -424,7 +424,7 @@ Every signal heard, newest first. <kbd>OK</kbd>: go to that frequency. <kbd>&#35
 
 Stations heard with their distance, and your own beacons. It transmits on the APRS frequency of Settings \> Zones & region \> APRS.
 
-- <kbd>OK</kbd>: the station's card. <kbd>1</kbd>: messages. <kbd>2</kbd>: My beacon. <kbd>5</kbd>: your group. <kbd>0</kbd>: the map. <kbd>9</kbd>: setup (Packet sound Off keeps packets off the speaker).
+- <kbd>OK</kbd>: the station's card. <kbd>1</kbd>: messages. <kbd>2</kbd>: My beacon. <kbd>5</kbd>: your group. <kbd>0</kbd>: the map. <kbd>9</kbd>: setup. Packet sound there: On; Off in app keeps packets off the speaker while the APRS app is open, and leaves the audio alone outside it (for a sound card on the speaker jack); Off keeps them off everywhere. With packets off the speaker, a voice on the APRS frequency is heard from half a second after it starts, once it is known not to be a packet.
 - <kbd>P2</kbd>: send a beacon now. <kbd>&#42;</kbd>: your call sign. <kbd>&#35;</kbd>: how often it beacons (2 to 60 minutes, After TX, Smart). On a station's card, <kbd>9</kbd> takes it off the list.
 - In Messages, <kbd>P1</kbd> / <kbd>P2</kbd> step through canned messages (QSL, 73, QRV? ...); <kbd>OK</kbd> sends the one shown. Put your own there, up to 20, with "Canned APRS messages" on the installer page: each can carry the call sign it goes to, so one press fills in both (for services like EMAIL-2). One without goes to whoever you have chosen.
 - In Messages, <kbd>&#42;</kbd>: who to write to. Hold it for 0.8 s: send a position beacon now; what you have typed stays, and the beacon is in the list with a map pin (the last three).

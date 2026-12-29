@@ -126,6 +126,7 @@ static const struct { uint16_t w; int8_t db; } am_gain[] = {
 static char section = '-';	// 'A', 'B' or '-' (no lock)
 static uint32_t cur_hz;
 static int cur_am, cur_wide, open_now, forced_mute;
+static uint8_t peek_mute, hushed;	// the squelch open, the speaker off (rf_peek_mute, rf_hush)
 static uint16_t cur_tone;
 #define SQ_EMPTY 100		// #259: polls of 20 ms: 2 s
 static uint8_t sq_empty;	// #259: polls in a row, while open, that the noise has said the channel is empty
@@ -249,7 +250,7 @@ void rf_decode(int on)
 	if (was) speaker(0);
 	decode_route = on;
 	if (on) c7_fm_rx(cur_wide); else c7_play(0);
-	if (was) speaker(1); else speaker(0);
+	speaker(was && !peek_mute && !hushed);
 }
 
 void rf_init(void)
@@ -400,12 +401,17 @@ int rf_atten_on(void) { return atten; }
 // 1.7 (Discord: popping while scanning DMR; GitHub #168: dual watch played a DMR side B as FM): the scan and dual
 // watch look at a digital channel on plain FM, for its carrier. The squelch still opens there, but the speaker stays
 // off: it played the 4FSK as a pop or buzz until the channel's decoder took over. Every tune ends the look
-static uint8_t peek_mute;
+void rf_hush(int on)
+{
+	if (hushed == (on != 0)) return;
+	hushed = (uint8_t)(on != 0);
+	if (open_now) speaker(!hushed && !peek_mute);
+}
 void rf_peek_mute(int on) { peek_mute = (uint8_t)(on != 0); if (peek_mute && open_now) speaker(0); }
 void rf_tune_tone(uint32_t hz, int wide, uint16_t ctcss_x10, uint16_t dcs)
 {
 	int am = rf_is_am(hz) || want_am;
-	peek_mute = 0;
+	peek_mute = hushed = 0;
 	if (open_now) { speaker(0); open_now = 0; }
 	pa_safe();
 	pin_out(PIN_UHF_LNA, !atten && hz >= UHF_FROM);
@@ -535,7 +541,7 @@ void rf_poll(int sq)		// sq < 0: Monitor: open, whatever tone or code the channe
 	}
 	sq_pk = (int16_t)(open_now && dbm < sq_pk - 3 ? sq_pk - 3 : dbm);
 	int open = want && (tone_ok || monitor) && !forced_mute;
-	if (open != open_now) { open_now = open; speaker(open && !peek_mute); }
+	if (open != open_now) { open_now = open; speaker(open && !peek_mute && !hushed); }
 	rf.open = (uint8_t)open;
 	rf.carrier = (uint8_t)(want != 0);
 	if (sub_c >= 0) {			// for Tools > Radio check: what the chip says about the tone or code
@@ -788,7 +794,7 @@ static uint16_t dmr_drive;
 
 void rf_dmr(int on, uint32_t rx_hz)	// DMR receive on rx_hz (on), or back to FM (the caller retunes)
 {
-	peek_mute = 0;
+	peek_mute = hushed = 0;
 	if (open_now) { speaker(0); open_now = 0; rf.open = 0; }
 	pa_safe();
 	if (on) {

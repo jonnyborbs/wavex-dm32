@@ -196,6 +196,14 @@ int main(void)
 		rf_tune(146550000, 1, 0); polls(3);
 		check(N("1.7: a scan's look at a digital channel: squelch open, amplifier off; after a tune, on"), pk && rf.open && pins[PIN_AMP & 127], "");
 		quiet(); polls(40);
+		// rf_hush: APRS waits for what a signal is
+		rf_hush(1); carrier(); polls(3); int hu = rf.open && !pins[PIN_AMP & 127]; rf_hush(0);
+		check(N("rf_hush: the squelch opens, the amplifier stays off; on as it ends"), hu && rf.open && pins[PIN_AMP & 127], "");
+		rf_hush(1); rf_decode(1); hu = !pins[PIN_AMP & 127]; rf_decode(0); hu &= !pins[PIN_AMP & 127];
+		check(N("rf_hush: still off when the decoders' audio route changes"), hu && rf.open, "");
+		rf_tune(146550000, 1, 0); polls(3);
+		check(N("rf_hush: a tune ends it"), rf.open && pins[PIN_AMP & 127], "");
+		quiet(); polls(40);
 		carrier(); polls(3); regs[0x65] = 50; regs[0x67] = 150; polls(1);
 		check(N("1.7: a carrier still well over the floor with a noisy reading: held open"), rf.open, "");
 		quiet(); polls(40);
