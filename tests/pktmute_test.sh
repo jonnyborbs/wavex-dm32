@@ -18,6 +18,7 @@ check "a voice: heard after half a second, to its end" "$(run "pktsound:1 $CH ai
 check "a voice that fades for 0.2 s: heard at once again" "$(run "pktsound:1 $CH air:v2000,g200,v1000")" "1490/2000 990/1000 0 read|"
 check "after 0.5 s of nothing: a new signal, half a second again" "$(run "pktsound:1 $CH air:v1000,g500,v1000")" "490/1000 490/1000 0 read|"
 check "a voice heard straight after a packet" "$(run "pktsound:1 $CH air:p,g500,v2000")" "0/780 1490/2000 1 read|"
+check "nothing saved: Off in app" "$(run "pktsnd")" "2|"
 SET="open:207 t:300 9 t:200 down down down down down down down down down down down down"
 check "Setup: On, Off in app, Off, On; P1 the other way" "$(run "pktsound:0 $SET ok pktsnd ok pktsnd ok pktsnd p1 pktsnd p1 pktsnd")" "2|1|0|1|2|"
 echo "pktmute_test: $n checks, $fails failed"; exit $((fails > 0))

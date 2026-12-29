@@ -71,6 +71,7 @@ static void cfg_defaults(void)
 	aprs_cfg.mice = MICE_M1;		// En route
 	aprs_cfg.queries = 0; aprs_cfg.alert = 1;	// (1.3: queries off until chosen in Setup: nobody else makes this radio transmit)
 	aprs_cfg.txd = 1;
+	aprs_cfg.quiet = 2;		// packets off the speaker in the APRS app, heard outside it (saved settings stay as they are)
 	strcpy(aprs_cfg.comment, "WaveX DM-32");
 }
 // 1.5: the record grew by the group list (aprs.h, at its end): one written by 1.4 (the same up to the status text, then
