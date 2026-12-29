@@ -239,7 +239,7 @@ static void speaker(int on)	// the receiver's audio to the speaker, amplifier on
 		pin_out(PIN_AUDIO_SEL, !on && !vox_route);
 		if (section == 'B') fd_wr(0x28, on ? 0x0B40 : 0x0A40);	// section B's receive gate
 	}
-	if (on) pin_out(PIN_AMP, 1);
+	if (on && !hushed) pin_out(PIN_AMP, 1);
 }
 void rf_decode(int on)
 {
@@ -248,7 +248,7 @@ void rf_decode(int on)
 	if (was) speaker(0);
 	decode_route = on;
 	if (on) c7_fm_rx(cur_wide); else c7_play(0);
-	speaker(was && !peek_mute && !hushed);
+	speaker(was && !peek_mute);
 }
 
 void rf_init(void)
@@ -396,15 +396,17 @@ void rf_tune(uint32_t hz, int wide, uint16_t ctcss_x10) { rf_tune_tone(hz, wide,
 static int atten;
 void rf_atten(int on) { atten = on != 0; }
 int rf_atten_on(void) { return atten; }
-// 1.7 (Discord: popping while scanning DMR; GitHub #168: dual watch played a DMR side B as FM): the scan and dual
-// watch look at a digital channel on plain FM, for its carrier. The squelch still opens there, but the speaker stays
-// off: it played the 4FSK as a pop or buzz until the channel's decoder took over. Every tune ends the look
+// Only the speaker's amplifier off, for as long as it lasts: the squelch, the audio's route and what the decoders get
+// stay as they are with the packet heard (muted with rf_mute, the squelch read shut and lost its hold: packets were missed)
 void rf_hush(int on)
 {
 	if (hushed == (on != 0)) return;
 	hushed = (uint8_t)(on != 0);
-	if (open_now) speaker(!hushed && !peek_mute);
+	if (open_now && !peek_mute) pin_out(PIN_AMP, !hushed);
 }
+// 1.7 (Discord: popping while scanning DMR; GitHub #168: dual watch played a DMR side B as FM): the scan and dual
+// watch look at a digital channel on plain FM, for its carrier. The squelch still opens there, but the speaker stays
+// off: it played the 4FSK as a pop or buzz until the channel's decoder took over. Every tune ends the look
 void rf_peek_mute(int on) { peek_mute = (uint8_t)(on != 0); if (peek_mute && open_now) speaker(0); }
 void rf_tune_tone(uint32_t hz, int wide, uint16_t ctcss_x10, uint16_t dcs)
 {
@@ -534,7 +536,7 @@ void rf_poll(int sq)		// sq < 0: Monitor: open, whatever tone or code the channe
 	}
 	sq_pk = (int16_t)(open_now && dbm < sq_pk - 3 ? sq_pk - 3 : dbm);
 	int open = want && (tone_ok || monitor) && !forced_mute;
-	if (open != open_now) { open_now = open; speaker(open && !peek_mute && !hushed); }
+	if (open != open_now) { open_now = open; speaker(open && !peek_mute); }
 	rf.open = (uint8_t)open;
 	rf.carrier = (uint8_t)(want != 0);
 	if (sub_c >= 0) {			// for Tools > Radio check: what the chip says about the tone or code

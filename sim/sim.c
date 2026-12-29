@@ -68,6 +68,7 @@ static int key_of(const char *s)
 	return 0;
 }
 
+static int air_open;
 int main(int argc, char **argv)
 {
 	disp_init();
@@ -322,17 +323,19 @@ int main(int argc, char **argv)
 					}
 					end[k] = n;
 				}
-				sim_air_now = sim_air_got = 0;
+				sim_air_now = sim_air_got = 0; air_open = 0;
 				for (int j = 0, a = 0; j < k; a = end[j++]) {
 					if (seg[j] == 'g') sim_stations(0); else { sim_station(0, radio_aprs_hz(), -60); sim_stations(1); }
 					int heard = 0;
-					while (sim_air_now + 80 <= end[j]) { sim_air_now += 80; radio_tick(10); ui_tick(10); heard += sim_speaker() ? 10 : 0; }
+					while (sim_air_now + 80 <= end[j]) { sim_air_now += 80; radio_tick(10); ui_tick(10); heard += sim_speaker() ? 10 : 0; air_open += rf.open && rf.hz == radio_aprs_hz() ? 10 : 0; }
 					if (seg[j] != 'g') printf("%d/%d ", heard, (end[j] - a) / 80 * 10);
 				}
 				sim_stations(0); for (int i = 0; i < 60; i++) { sim_air_now += 80; radio_tick(10); ui_tick(10); }
 				printf("%u read|", (unsigned)(afsk_stats.frames[0] - rd));
 				continue;
 			}
+			if (!strncmp(t, "dual:", 5)) { radio_dual(atoi(t + 5)); continue; }	// tests: dual watch on / off
+			if (!strcmp(t, "airopen")) { printf("%d|", air_open / 100); continue; }	// tests: how long the squelch read open in the last air: (0.1 s)
 			if (!strncmp(t, "pktsound:", 9)) { aprs_cfg.quiet = (uint8_t)atoi(t + 9); continue; }	// tests: 0 On, 1 Off, 2 Off in app
 			if (!strcmp(t, "pktsnd")) { printf("%d|", aprs_cfg.quiet); continue; }
 			if (!strcmp(t, "txst")) { printf("%d|", rv.tx); continue; }	// 1.5: tests: transmitting (1) or not

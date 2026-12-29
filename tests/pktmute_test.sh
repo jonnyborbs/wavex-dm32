@@ -18,6 +18,12 @@ check "a voice: heard after half a second, to its end" "$(run "pktsound:1 $CH ai
 check "a voice that fades for 0.2 s: heard at once again" "$(run "pktsound:1 $CH air:v2000,g200,v1000")" "1490/2000 990/1000 0 read|"
 check "after 0.5 s of nothing: a new signal, half a second again" "$(run "pktsound:1 $CH air:v1000,g500,v1000")" "490/1000 490/1000 0 read|"
 check "a voice heard straight after a packet" "$(run "pktsound:1 $CH air:p,g500,v2000")" "0/780 1490/2000 1 read|"
+# muted or not, the receiver works the same: the squelch read shut for the length of a muted packet, so dual watch took
+# the channel for idle and looked at the other side in the middle of one (a second after it was known for a packet)
+PP="air:p,p,p airopen"; H="770/780 790/780 790/780 2 read|23|"; Q="0/780 0/780 0/780 2 read|23|"
+check "the squelch stays open for a packet: On, Off, Off in app" "$(run "pktsound:0 $CH $PP")$(run "pktsound:1 $CH $PP")$(run "pktsound:2 $APP $PP")" "$H$Q$Q"
+DUAL="vfo:145500000 tap:* t:100 vfo:144390000 t:500 dual:1 t:20"
+check "with dual watch on: the same" "$(run "pktsound:0 $DUAL $PP")$(run "pktsound:1 $DUAL $PP")" "$H$Q"
 check "nothing saved: Off in app" "$(run "pktsnd")" "2|"
 SET="open:207 t:300 9 t:200 down down down down down down down down down down down down"
 check "Setup: On, Off in app, Off, On; P1 the other way" "$(run "pktsound:0 $SET ok pktsnd ok pktsnd ok pktsnd p1 pktsnd p1 pktsnd")" "2|1|0|1|2|"
