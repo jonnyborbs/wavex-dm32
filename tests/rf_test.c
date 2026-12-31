@@ -353,6 +353,29 @@ int main(void)
 			rf_tune(151820000, 0, 0); POLLS(4, 10); READS(-95, 46); POLLS(4, 200);
 			check("a station with another tone doesn't raise the channel's level", shut && rf.open, "it did");
 		}
+		// what the station itself read: a drop far under it ends the hold with nothing learnt about the channel
+		for (int k = 0; k < 3; k++) {
+			start(0x4819); rf_tune(152337500, 0, 0); READS(-156, 55); POLLS(sqs[k], 50);
+			rf_tune(151820000, 0, 0); READS(-107, 15); POLLS(sqs[k], 100); int heard = rf.open, n = 0; READS(-125, 62); SHUTS(sqs[k], n);
+			char d[64]; sprintf(d, "heard %d, %d ms", heard, n * 20);
+			sprintf(nm, "SQ %d: busy on arrival, 18 dB over the noise: shut in 0.3 s", sqs[k]); check(nm, heard && n <= 15, d);
+		}
+		{ // too little over the noise for that: 1 s, once; the level then is the channel's own
+			start(0x4819); rf_tune(152337500, 0, 0); READS(-156, 55); POLLS(4, 50);
+			rf_tune(151820000, 0, 0); READS(-115, 20); POLLS(4, 100); int n = 0, m = 0; READS(-125, 62); SHUTS(4, n);
+			READS(-115, 20); POLLS(4, 100); READS(-125, 62); SHUTS(4, m);
+			char d[64]; sprintf(d, "%d, then %d ms", n * 20, m * 20); check("busy on arrival, 10 dB over: 1.3 s at most, the next at once", n <= 65 && m <= 15, d);
+		}
+		{ // the channel got noisier since it was heard empty
+			start(0x4819); rf_tune(151820000, 0, 0); READS(-125, 62); POLLS(4, 50); READS(-88, 15); POLLS(4, 100); int n = 0, m = 0; READS(-105, 62); SHUTS(4, n);
+			READS(-88, 15); POLLS(4, 100); READS(-105, 62); SHUTS(4, m);
+			char d[64]; sprintf(d, "%d, then %d ms", n * 20, m * 20); check("noise up 20 dB: 2.5 s at most, the next at once", n <= 125 && m <= 15, d);
+		}
+		{ // a strong station 24 dB down in multipath, reading as noise, stays
+			start(0x4819); rf_tune(162550000, 0, 0); READS(-120, 60); POLLS(4, 50); READS(-75, 8); POLLS(4, 50); int gone = 0;
+			for (int i = 0; i < 3000; i++) { if (i % 80 < 50) READS(-99, 56); else READS(-75, 8); rf_poll(4); gone += !rf.open; }
+			char d[64]; sprintf(d, "shut for %d polls", gone); check("a strong station 24 dB down and noisy for 1 s at a time: open for a minute", !gone, d);
+		}
 		#undef POLLS
 		#undef SHUTS
 		#undef READS
