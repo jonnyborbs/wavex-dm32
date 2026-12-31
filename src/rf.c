@@ -128,7 +128,7 @@ static uint32_t cur_hz;
 static int cur_am, cur_wide, open_now, forced_mute;
 static uint16_t cur_tone;
 #define SQ_EMPTY 100		// #259: polls of 20 ms: 2 s
-static uint8_t sq_empty;	// #259: polls in a row, while open, that the noise has said the channel is empty
+static uint8_t sq_empty;	// #259: polls, while open, that the noise has said the channel is empty
 static uint8_t sq_over;	// polls the noise has been over the threshold while open (the squelch tail)
 static int16_t sq_pk;		// 1.7: the level while open, its peak falling 3 dB a poll (the squelch tail: a carrier that went)
 static int settle;		// readings to skip after a tune: the noise reading needs ~40 ms
@@ -447,15 +447,41 @@ static void am_step(uint16_t r67)	// keep a station's level near 0x67 = 142: ove
 // 1.1.1: the FD6818B's 0x67 reads about 36 dB higher than the FD6818's for the same signal (an empty 146.52 read
 // raw 168 = -76 dBm on a 01.050 radio, where section A reads about -112): taken off so the meter and squelch agree
 #define RSSI_B_DB 36
-// 1.1.3: the level this radio reads on a quiet channel, for each 10 MHz: the lowest FM reading taken with the
-// squelch shut, rising 1 dB every 2 s while nothing lower comes (a passing noise source is forgotten). 0: none yet.
+// 1.1.3: the level this radio reads on a quiet channel, for each 10 MHz: the lowest FM level (three readings in a
+// row) with the squelch shut, rising 1 dB every 2 s while nothing lower comes (a passing noise source is forgotten). 0: none yet.
 // The FD6818's dBm formula reads 20-40 dB high behind a radio's front end, by an amount that changes with the
 // frequency and from radio to radio (RadioFoundry's hardware-dm1801pro.md 5.4), so one fixed number can't say where
 // "empty" is: on some radios a fixed level threshold sat under the empty-channel reading
 static int16_t quiet_db[131];
-static uint8_t quiet_t;
+static int quiet_q = -1;	// the 10 MHz the count below is for
 static int quiet_slot(uint32_t hz) { uint32_t s = hz / 10000000u; return (int)(s > 130u ? 130u : s); }
 int rf_quiet_dbm(void) { return quiet_db[quiet_slot(cur_hz)]; }
+// #259: a level learnt from readings of an empty channel. Three in a row under it bring it down, to the highest of the
+// three: one alone did, and one far too low (-156 dBm) counted for half a minute. Going up: 1 dB every up_n readings
+typedef struct { int16_t top; uint8_t n, up; } low_t;
+static void low_learn(int16_t *db, low_t *l, int dbm, int up_n)
+{
+	if (!*db || dbm < *db) {
+		if (!l->n || dbm > l->top) l->top = (int16_t)dbm;
+		if (++l->n >= 3) { *db = l->top; l->n = l->up = 0; }
+		return;
+	}
+	l->n = 0;
+	if (dbm > *db && ++l->up >= up_n) { l->up = 0; if (*db < -40) (*db)++; }
+}
+// The squelch goes by the channel's own empty level, once it was heard empty: the quietest of its 10 MHz can be 30 dB
+// under it, and then the channel's noise held the squelch open as a weak station would. By frequency, the last one kept
+// in each place; what is counted so far too, as a scan looks at an empty channel for only two readings at a time
+#define NFLOOR 128
+static struct { uint32_t hz; int16_t db; low_t l; } chan_low[NFLOOR];
+static unsigned floor_slot(uint32_t hz) { return (unsigned)((hz / 1250u * 2654435761u) >> 25); }
+static int chan_floor(void) { unsigned k = floor_slot(cur_hz); return chan_low[k].hz == cur_hz ? chan_low[k].db : 0; }
+static void floor_learn(int dbm)
+{
+	unsigned k = floor_slot(cur_hz);
+	if (chan_low[k].hz != cur_hz) { chan_low[k].hz = cur_hz; chan_low[k].db = 0; chan_low[k].l = (low_t){ 0 }; }
+	low_learn(&chan_low[k].db, &chan_low[k].l, dbm, 50);	// (1 dB a second: faster, it crept up into the noise and weak stations lost their hold)
+}
 // Squelch levels: 0 always open; 1..9 open as the chip's noise reading falls under a threshold, 3 dB apart.
 // Without a signal the reading is 43-63; a strong carrier reads about 8
 void rf_poll(int sq)		// sq < 0: Monitor: open, whatever tone or code the channel listens for (1.3)
@@ -473,10 +499,15 @@ void rf_poll(int sq)		// sq < 0: Monitor: open, whatever tone or code the channe
 	rf.dbm = (int16_t)dbm;
 	int qs = quiet_slot(cur_hz);
 	if (!open_now && !cur_am && !cur_ssb && !forced_mute) {
-		if (!quiet_db[qs] || dbm < quiet_db[qs]) { quiet_db[qs] = (int16_t)dbm; quiet_t = 0; }
-		else if (++quiet_t >= 100) { quiet_t = 0; if (quiet_db[qs] < -40) quiet_db[qs]++; }
+		static low_t ql;
+		if (qs != quiet_q) { quiet_q = qs; ql = (low_t){ 0 }; }
+		low_learn(&quiet_db[qs], &ql, dbm, 100);
+		if (noise >= 43 && !dmr_mode) floor_learn(dbm);	// (only what not even SQ 1 opens on: not a carrier with another tone)
 	}
 	rf.quiet = quiet_db[qs];
+	int q0 = chan_floor();
+	rf.floor = (int16_t)q0;
+	if (!q0) q0 = quiet_db[qs];		// (busy ever since it was tuned)
 	int tone_ok = 1, sub_c = -1;
 	if (!cur_am && (cur_tone || cur_dcs)) {
 		// 1.2.1: as the stock firmware's squelch state: found opens at once and counts for 300 ms after; the other
@@ -509,10 +540,13 @@ void rf_poll(int sq)		// sq < 0: Monitor: open, whatever tone or code the channe
 	// noise reading's job again, on both sections; holding still covers weak FM on A and multipath near a station
 	// #259: but not for ever. The quiet reading is the lowest of 10 MHz, learnt only while shut: on a channel noisier
 	// than that (-84 dBm over a quiet -122: a desk with a PC) a strong signal opened it and the noise then held it, at
-	// SQ 9 too, until another channel. Noise that not even SQ 1 takes for a signal, without a break for 2 s, ends it. A
-	// weak station or multipath reads better now and then, and starts the count again
-	if (!open_now || noise < 43 + 6) sq_empty = 0; else if (sq_empty < SQ_EMPTY) sq_empty++;
-	if (sq && !cur_am && open_now && sq_empty < SQ_EMPTY && quiet_db[qs] && dbm >= quiet_db[qs] + 6 + 2 * sq) want = 1;
+	// SQ 9 too, until another channel. Noise that not even SQ 1 takes for a signal for 2 s ends it. A weak station or
+	// multipath reads as a signal now and then, and starts the count again; a reading between the two only takes 2 off
+	// it (an empty channel's noise dips there too)
+	if (!open_now || noise < 43) sq_empty = 0;
+	else if (noise < 43 + 6) sq_empty = sq_empty > 2 ? sq_empty - 2 : 0;
+	else if (sq_empty < SQ_EMPTY) sq_empty++;
+	if (sq && !cur_am && open_now && sq_empty < SQ_EMPTY && q0 && dbm >= q0 + 6 + 2 * sq) want = 1;
 	if (cur_ssb) {			// SSB has no carrier: by the signal level, held 0.5 s through the pauses in speech
 		want = !sq || dbm >= -118 + 3 * sq;
 		if (want || !open_now) sq_over = 0; else if (++sq_over < 25) want = 1;
@@ -528,7 +562,6 @@ void rf_poll(int sq)		// sq < 0: Monitor: open, whatever tone or code the channe
 	// fallen 20 dB or more under its peak to within 16 dB of the floor, with the noise reading well into the empty
 	// channel's, has gone too: there the level sank slowly after a close transmitter let go, so "at the floor" came only
 	// as the quarter second ran out. A strong station's multipath (a noisy reading, its level still high) keeps it open
-	int q0 = quiet_db[qs];
 	if (sq && open_now && !cur_am && !cur_ssb && q0 && noise >= thr &&
 	    ((sq_pk >= q0 + 12 && dbm <= q0 + 4) || (sq_pk >= q0 + 24 && dbm <= sq_pk - 20 && dbm <= q0 + 16 && noise >= thr + 6))) {
 		want = 0; sq_over = 12; rf.ste_n++;
