@@ -482,6 +482,9 @@ static void floor_learn(int dbm)
 	unsigned k = floor_slot(cur_hz);
 	if (chan_low[k].hz != cur_hz) { chan_low[k].hz = cur_hz; chan_low[k].db = 0; chan_low[k].l = (low_t){ 0 }; }
 	low_learn(&chan_low[k].db, &chan_low[k].l, dbm, 50);	// (1 dB a second: faster, it crept up into the noise and weak stations lost their hold)
+	// the 10 MHz one too, which the S-meter takes off: in a scan's two readings a channel, three in a row under it never came
+	int16_t c = chan_low[k].db, *q = &quiet_db[quiet_slot(cur_hz)];
+	if (c && c < *q) *q = c;
 }
 static void floor_set(int dbm)
 {

@@ -376,6 +376,13 @@ int main(void)
 			for (int i = 0; i < 3000; i++) { if (i % 80 < 50) READS(-99, 56); else READS(-75, 8); rf_poll(4); gone += !rf.open; }
 			char d[64]; sprintf(d, "shut for %d polls", gone); check("a strong station 24 dB down and noisy for 1 s at a time: open for a minute", !gone, d);
 		}
+		{ // the S-meter takes the quiet reading off: a scan's short looks, a noisy channel and another 10 MHz between them, have to find it
+			start(0x4819);
+			for (int v = 0; v < 10; v++) {
+				rf_tune(151820000, 0, 0); READS(-75, 62); POLLS(3, 4); rf_tune(152337500, 0, 0); READS(-110, 55); POLLS(3, 4); rf_tune(162550000, 0, 0); READS(-112, 55); POLLS(3, 4); }
+			rf_tune(151820000, 0, 0); READS(-75, 62); POLLS(3, 4);
+			char d[64]; sprintf(d, "quiet %d", rf.quiet); check("a scan finds the quiet reading of the 10 MHz", rf.quiet == -110, d);
+		}
 		#undef POLLS
 		#undef SHUTS
 		#undef READS
