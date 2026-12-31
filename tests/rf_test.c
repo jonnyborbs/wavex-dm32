@@ -408,6 +408,14 @@ int main(void)
 			start(0x4829); rf_tune(147195000, 0, 0); IDLE(-136, 300); READS(LV(-116), 30); POLLS(5, 100); int gone = 0;
 			for (int k = 0; k < 3000; k++) { READS(LV(-116), k % 60 < 40 ? 55 : 30); rf_poll(5); gone += !rf.open; }
 			sprintf(d, "shut for %d of 3000", gone); check("a weak station that reads as noise for 0.8 s at a time stays open", !gone, d);
+			// what Radio check's Squelch page shows of it
+			start(0x4829); memset(&rf_sq_log, 0, sizeof rf_sq_log); t_ms = 5000; rf_tune(446000000, 0, 0); IDLE(-136, 100);
+			TAIL(-108, -130, n1); int i1, t1, b1; check("the squelch log: a short tail", rf_sq_log.tails == 1 && !rf_sq_log.slow && rf_sq_log.tail[0].hz == 446000000 && rf_sq_log.tail[0].ms == n1 * 20 && rf_sq_log.tail[0].at == 5000 && rf_sq_log.tail[0].sta == -108, "");
+			IDLE(-134, 60); rf_sq_levels(&i1, &t1, &b1); check("... no fall of the level, and the levels", !rf_sq_log.drops && i1 < -130 && i1 > -140 && t1 < -124 && t1 > -132 && b1 == t1, "");
+			IDLE(-170, 50); rf_sq_levels(&i1, &t1, &b1); check("... a fall of it is logged once", rf_sq_log.drops == 1 && rf_sq_log.drop[0].was > -140 && rf_sq_log.drop[0].now < -160 && i1 < -160 && t1 > -132, "");
+			memset(chan_low, 0, sizeof chan_low); memset(band_tail, 0, sizeof band_tail); IDLE(-170, 50); TAIL(-108, -130, n1);
+			sprintf(d, "%d ms, %d", n1 * 20, rf_sq_log.tail[1].ms); check("... a long tail counts as one", rf_sq_log.tails == 2 && rf_sq_log.slow == 1 && rf_sq_log.tail[1].ms == n1 * 20 && n1 > 50, d);
+			IDLE(-134, 60); int c1 = rf_sq_log.tails; READS(LV(-108), 20); POLLS(5, 20); rf_tune(446100000, 0, 0); IDLE(-134, 50); check("... a change of channel is no tail", rf_sq_log.tails == c1, "");
 			#undef LV
 			#undef NZ
 			#undef IDLE

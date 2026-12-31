@@ -493,6 +493,30 @@ static int chan_floor(void)
 	if (!t && g) t = g - BAND_LESS < chan_low[k].top ? g - BAND_LESS : chan_low[k].top;
 	return t && t > f ? t : f;
 }
+void rf_sq_levels(int *idle, int *tail, int *band)
+{
+	unsigned k = floor_slot(cur_hz); int own = chan_low[k].hz == cur_hz;
+	*idle = own ? chan_low[k].db : 0; *tail = own ? chan_low[k].tail : 0; *band = band_tail[band_slot(cur_hz)];
+}
+rf_sq_log_t rf_sq_log;
+static void log_drop(int was, int now)
+{
+	if (!was || now > was - 10) return;
+	rf_sq_log.drop[rf_sq_log.drops % 3] = (sq_drop_t){ cur_hz, millis(), (int16_t)was, (int16_t)now };
+	if (++rf_sq_log.drops == 9999) rf_sq_log.drops = 9;	// (a multiple of 3 as 9999 is: the newest stays where it is looked for)
+}
+// open: as it is after this reading. The tail: readings from the first of plain noise after the station's last one
+static void log_tail(int sq, int dbm, int noise, int thr, int open)
+{
+	static uint16_t n; static int16_t sta;
+	if (!open_now || !sq || cur_am || cur_ssb || dmr_mode) { n = 0; sta = 0; return; }
+	if (noise < thr) { n = 0; sta = (int16_t)dbm; }
+	else if (n < 3000 && (n || noise >= 43)) n++;
+	if (open || !n || !sta) return;
+	rf_sq_log.tail[rf_sq_log.tails % 3] = (sq_tail_t){ cur_hz, millis(), sta, (int16_t)dbm, (uint16_t)(n * 20) };
+	if (++rf_sq_log.tails == 9999) rf_sq_log.tails = 9;
+	if (n * 20 >= SQ_SLOW_MS && rf_sq_log.slow < 9999) rf_sq_log.slow++;
+}
 static void floor_learn(int dbm)
 {
 	unsigned k = floor_slot(cur_hz);
@@ -551,7 +575,8 @@ void rf_poll(int sq)		// sq < 0: Monitor: open, whatever tone or code the channe
 		static low_t ql;
 		if (qs != quiet_q) { quiet_q = qs; ql = (low_t){ 0 }; }
 		low_learn(&quiet_db[qs], &ql, dbm, 100);
-		if (noise >= 43 && !dmr_mode) floor_learn(dbm);	// (only what not even SQ 1 opens on: not a carrier with another tone)
+		int was = chan_low[floor_slot(cur_hz)].hz == cur_hz ? chan_low[floor_slot(cur_hz)].db : 0;
+		if (noise >= 43 && !dmr_mode) { floor_learn(dbm); log_drop(was, chan_low[floor_slot(cur_hz)].db); }	// (only what not even SQ 1 opens on: not a carrier with another tone)
 	}
 	if (!cur_am && !cur_ssb && !dmr_mode && !forced_mute) tail_learn(dbm, noise); else tl.sta = 0;
 	rf.quiet = quiet_db[qs];
@@ -631,6 +656,7 @@ void rf_poll(int sq)		// sq < 0: Monitor: open, whatever tone or code the channe
 	}
 	sq_pk = (int16_t)(open_now && dbm < sq_pk - 3 ? sq_pk - 3 : dbm);
 	int open = want && (tone_ok || monitor) && !forced_mute;
+	log_tail(sq, dbm, noise, thr, open);
 	if (open != open_now) { open_now = open; speaker(open && !peek_mute); }
 	rf.open = (uint8_t)open;
 	rf.carrier = (uint8_t)(want != 0);
