@@ -134,6 +134,8 @@ void radio_scan_skip(int dir);		// while scanning: on at once, this way (Up / Do
 void radio_scan_lockout(void);		// while scanning: this one out until power-off, shown for 3 s, then on
 int radio_scan_showing(void);		// 1: showing the one * just skipped (* again: for good), 2: * was pressed again
 int radio_scan_lockouts(void);
+const char *radio_scan_last(uint32_t *hz);	// the last channel the scan heard something on: its name ("": none, or the VFO), *hz 0: nothing yet
+int radio_scan_skipped(int *now);	// how many channels the scan now on passes over: for good (-1: not counted yet), and *now until power-off
 void radio_scan_unlock_all(void);
 // #284: is this channel out of the scans for now (* while scanning, by frequency, so others on it are too), and back in
 int radio_chan_skip_now(int z, int i);

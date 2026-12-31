@@ -89,7 +89,7 @@ While you transmit: <kbd>SK1</kbd> sends a 1750 Hz burst (repeater access), and 
 12. **S-meter**: S1 to S9, then +20, +40, +60. The highest segment stays lit for about two seconds. It turns grey when the signal is muted (see below).
 13. **S reading**, or while you transmit the power and the seconds.
 14. **Detail line**: FM W or FM N (wide or narrow), + or - for a repeater offset, the tone (T100.0, D023N; "tx" before it when it is only sent). In digital modes: TS and CC for DMR, NAC for P25, and so on.
-15. **Second card**: the other side ("SIDE B (\* swaps)"), or in a digital mode the call: talk group, its name and who is talking.
+15. **Second card**: the other side ("SIDE B (\* swaps)"); while scanning, the channel last heard, what <kbd>&#42;</kbd> and <kbd>&#35;</kbd> do and how many channels are skipped (red: for good; orange, with a stopwatch: until power-off; dual watch waits until the scan stops: "DW paused"); or in a digital mode the call: talk group, its name and who is talking.
 16. **Bottom card**: GPS satellites, battery volts and percent. Short messages appear over it.
 
 **A signal without the right tone or code.** When the receive tone or code keeps a signal muted, the meter turns grey and the detail line says "no tone" or "no code"; once a message says "Muted: signal without tone" and the tone it heard, and "Hold \* to hear it". Holding <kbd>&#42;</kbd> (Monitor) opens it.

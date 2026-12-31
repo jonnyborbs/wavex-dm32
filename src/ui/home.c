@@ -344,9 +344,9 @@ void home_side_b(void)
 {
 	char t[80], *p;
 	if (home_full) gfx_round(CARD_X, B_Y, CARD_W, 66, 14, C_CARD, C_BG);
-	gfx_item_t it[4]; char bf[4][64]; int ni = 0;	// issue #74: the three lines (1.8: and the side letter) are drawn in one go at the end
+	gfx_item_t it[8]; char bf[4][64]; int ni = 0, timer = 0;	// issue #74: the three lines (1.8: and the side letter) are drawn in one go at the end
 #define SB_FIT(f_, x_, y_, s_, c_) do { if (ni < 3) { fit_item(&it[ni], bf[ni], f_, x_, y_, s_, c_, 206); ni++; } } while (0)
-	int sm = rv.dual == 1 && !rv.rx && !rv.tx ? 0 : rv.mode;	// dual watch on and nothing heard: the other side's card, whatever the mode in use
+	int sm = (rv.dual == 1 || rv.scan) && !rv.rx && !rv.tx ? 0 : rv.mode;	// dual watch or a scan on and nothing heard: the other side's card or the scan's, whatever the mode in use
 	int mu = rv.rx && sm == rv.mode && voice_gated() ? radio_gate_why() : 0;	// 1.7 test2: muted by the channel (mute_text)
 	if (sm == 2) {				// P25: the call from the link control (the vocoder is built in)
 		static const char hx[] = "0123456789ABCDEF";
@@ -436,6 +436,27 @@ void home_side_b(void)
 		else if (!codec_ready()) put_s(t, "No voice codec installed");
 		else { uint32_t me = radio_dmr_id_now(); p = put_s(t, "My ID "); if (me) put_u(p, me, 1, ' '); else put_s(p, "not set"); }
 		SB_FIT(&f_small, 14, B_Y + 46, t, rv.rx && dmr_call.emergency ? C_RED : rv.rx ? C_TEXT : C_DIM);
+	} else if (rv.scan && !rv.tx) {
+		// a scan: the other side isn't listened to (dual watch waits) and * doesn't swap, so its last channel heard and its keys
+		uint32_t hz; const char *n = radio_scan_last(&hz); int now, good = radio_scan_skipped(&now);
+		if (!hz) put_s(t, "Nothing yet"); else if (n[0]) put_s(t, n); else { p = put_freq(t, hz, hz % 1000 ? 4 : 3); put_s(p, " MHz"); }
+		SB_FIT(&f_small, 14, B_Y + 6, "Last heard:", C_DIM);
+		SB_FIT(&f_med, 14, B_Y + 24, t, hz ? C_TEXT : C_DIM);
+		// how many are left out, from the right: "7 skip" for good, then "2" and the stopwatch until power-off
+		char *w = bf[3] + 32; int x = 205, nr = 0; gfx_item_t right[3];
+		if (now > 0) { timer = 1; put_u(w, (uint32_t)now, 1, ' '); x -= TIMER_W + 3 + gfx_text_w(&f_small, w); right[nr++] = (gfx_item_t){ &f_small, (int16_t)x, B_Y + 46, C_ORANGE, w }; }
+		if (now > 0 && good > 0) { x -= gfx_text_w(&f_small, ", "); right[nr++] = (gfx_item_t){ &f_small, (int16_t)x, B_Y + 46, C_TEXT, ", " }; }
+		if (good > 0) { put_s(put_u(bf[3], (uint32_t)good, 1, ' '), " skip"); x -= gfx_text_w(&f_small, bf[3]); right[nr++] = (gfx_item_t){ &f_small, (int16_t)x, B_Y + 46, C_RED, bf[3] }; }
+		const char *keys = "* skip   # stop";		// (closer, then without the #, when the numbers need the room)
+		if (14 + gfx_text_w(&f_small, keys) + 6 > x) keys = "* skip  # stop";
+		if (14 + gfx_text_w(&f_small, keys) + 6 > x) keys = "* skip";
+		SB_FIT(&f_small, 14, B_Y + 46, keys, C_DIM);
+		for (int k = 0; k < nr; k++) it[ni++] = right[k];
+		if (rv.dual) {
+			int px = 205 - gfx_text_w(&f_small, " paused");
+			it[ni++] = (gfx_item_t){ &f_small, (int16_t)px, B_Y + 6, C_YELLOW, " paused" };
+			it[ni++] = (gfx_item_t){ &f_small, (int16_t)(px - gfx_text_w(&f_small, "DW")), B_Y + 6, C_TEAL, "DW" };
+		}
 	} else {
 		// the side not on the receiver: while dual watch has the other side on it, the side it will come back to; its
 		// mode and what it listens for (tone or code; DMR colour code, slot, talk group)
@@ -443,14 +464,27 @@ void home_side_b(void)
 		// 1.8 (PR #246; Zone name on): the other side's zone (or VFO) where "SIDE B" was, and its letter in the corner
 		const char *oz = zone_card && saved.x[140] == 0xB1 ? home_other_zone() : 0;
 		color_t lc = heard ? C_ORANGE : rv.dual ? C_TEAL : C_DIM;
+		const char *dw = 0; int dwx = 0;	// dual watch on: "DW" in teal, in a yellow line: what comes after it, and where it goes
 		{ char lb[80], *q = lb;
+		  if (!heard && rv.dual) lc = C_YELLOW;
 		  if (oz) {
-			strncpy(lb, oz, 24); lb[24] = 0; q = lb + strlen(lb);
-			put_s(q, heard ? "  (back after)" : rv.dual ? "  (dual watch)" : "  (* swaps)");	// (shorter: the zone takes room)
+			const char *hint = heard ? "  (back after)" : rv.dual ? "  (" : "  (* swaps)";
+			int hw = gfx_text_w(&f_small, hint);
+			strncpy(lb, oz, 24); lb[24] = 0;
+			if (!heard && rv.dual) {
+				int room = 176 - gfx_text_w(&f_small, lb) - gfx_text_w(&f_small, "DW");
+				dw = ", * swaps)";
+				if (hw + gfx_text_w(&f_small, dw) > room) { hint++; hw = gfx_text_w(&f_small, hint); }	// (a longer zone, as "Repeaters": closer)
+				if (hw + gfx_text_w(&f_small, dw) > room) dw = ",*swaps)";
+				hw += gfx_text_w(&f_small, "DW") + gfx_text_w(&f_small, dw);
+			}
+			fit_dots(&f_small, lb, 176 - hw); q = lb + strlen(lb);	// (a long zone gives way, not the hint)
+			put_s(q, hint); dwx = 14 + gfx_text_w(&f_small, lb);
 			fit_item(&it[ni], bf[ni], &f_small, 14, B_Y + 6, lb, lc, 190); ni++;
 		  } else {
 			q = put_s(q, b ? "SIDE A" : "SIDE B");
-			put_s(q, heard ? "  (back after)" : rv.dual ? "  (dual watch on)" : "  (* swaps)");
+			put_s(q, heard ? "  (back after)" : rv.dual ? "  (" : "  (* swaps)");
+			if (!heard && rv.dual) { dw = ", * swaps)"; dwx = 14 + gfx_text_w(&f_small, lb); }
 			SB_FIT(&f_small, 14, B_Y + 6, lb, lc);
 		  } }
 		p = put_freq(t, rv.b_hz, 3); p = put_s(p, "  "); put_s(p, rv.b_name);
@@ -459,9 +493,17 @@ void home_side_b(void)
 		if (rv.b_mode == 1) { p = put_s(p, "  CC"); p = put_u(p, rv.b_cc, 1, ' '); p = put_s(p, " TS"); p = put_u(p, rv.b_ts, 1, ' '); p = put_s(p, " TG "); put_u(p, rv.b_tg, 1, ' '); }
 		else if (rv.b_tone && (rv.b_mode == 0 || rv.b_mode == 10)) { p = put_s(p, rv.b_tone & 0x8000 ? "  code " : "  tone "); put_tone(p, rv.b_tone); }
 		SB_FIT(&f_small, 14, B_Y + 46, t, mode_color(rv.b_mode));
+		if (dw) {
+			it[ni++] = (gfx_item_t){ &f_small, (int16_t)dwx, B_Y + 6, C_TEAL, "DW" };
+			it[ni++] = (gfx_item_t){ &f_small, (int16_t)(dwx + gfx_text_w(&f_small, "DW")), B_Y + 6, C_YELLOW, dw };
+		}
 		if (oz) { const char *sd = side_letter(!heard); it[ni++] = (gfx_item_t){ &f_small, (int16_t)(205 - gfx_text_w(&f_small, sd)), B_Y + 6, C_DIM, sd }; }
 	}
 	gfx_text_panel(13, B_Y + 5, 194, 60, C_CARD, it, ni);
+	for (int l = 0; timer && l < TIMER_H; l++) {	// the scan's: skipped until power-off
+		color_t row[TIMER_W]; for (int k = 0; k < TIMER_W; k++) row[k] = C_CARD;
+		timer_row(row, l, C_ORANGE, C_CARD); gfx_row(205 - TIMER_W, B_Y + 46 + (18 - TIMER_H) / 2 + l, row, TIMER_W);
+	}
 #undef SB_FIT
 }
 
@@ -505,6 +547,13 @@ void home_update_mic(int visible)	// 10 times a second
 		mic_seg = m;
 		if (visible) home_meter();
 	}
+}
+
+void home_scan_refresh(void)	// the scan's card: as it starts and stops, on a new channel heard, on another count
+{
+	static uint32_t sig; uint32_t hz, h = 0; const char *n = radio_scan_last(&hz); int now, good = radio_scan_skipped(&now);
+	if (rv.scan) { h = 5381 + hz * 31u + (uint32_t)good * 7919u + (uint32_t)now * 104729u; for (; *n; n++) h = h * 33 + (uint8_t)*n; h |= 1; }
+	if (h != sig) { sig = h; home_side_b(); }
 }
 
 void home_digital_refresh(int visible)
