@@ -1019,6 +1019,7 @@ typedef struct {
 
 static void receiver_display_update(ui_receiver_display_t *seen)
 {
+	if (screen == S_HOME && !home_entry.frequency[0] && !home_entry.channel[0] && !active_toast.remaining_ms) home_scan_refresh();
 	if (radio_changed()) {
 		if (screen == S_HOME && !home_entry.frequency[0] && !home_entry.channel[0]) {
 			if (rv.level != seen->level || rv.rx != seen->rx) { home_meter(); home_info(); home_name(); }

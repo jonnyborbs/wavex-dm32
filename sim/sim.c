@@ -388,6 +388,7 @@ int main(int argc, char **argv)
 			}
 			if (!strcmp(t, "skips")) { int z = radio_zone(); for (int i = 0; i < zone_len(z); i++) printf("%s%s%s ", zone_chan(z, i)->name, radio_chan_skip(z, i) ? "=out" : "", radio_chan_skip_now(z, i) ? "=now" : ""); printf("|"); continue; }	// tests: left out of scans, for good and for now (#284)
 			if (!strcmp(t, "skipmark")) { int home_skip_mark(void); printf("%s:%s|", rv.name, home_skip_mark() == 1 ? "S" : home_skip_mark() ? "timer" : "-"); continue; }	// tests: the home screen's mark
+			if (!strcmp(t, "scancard")) { uint32_t h; const char *n = radio_scan_last(&h); int w, g = radio_scan_skipped(&w); printf("%s/%u/%d+%d|", n, (unsigned)h, g, w); continue; }	// tests: the scan's home card (last heard: name / Hz / skipped for good + until power-off)
 			if (!strcmp(t, "onair")) { printf("rx=%d|", rv.rx); continue; }	// tests: receiving
 			if (!strcmp(t, "who")) { printf("%s|", rv.name); continue; }	// tests: the channel the radio is on
 			if (!strcmp(t, "lock")) { int ui_key_locked(void); printf("%d|", ui_key_locked()); continue; }	// tests: the keys locked

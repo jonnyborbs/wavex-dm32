@@ -34,6 +34,17 @@ check "home: no mark, then the stopwatch on the skipped one only" "$(run "$P,x21
 check "home: S for one out for good" "$(run "$P,x211=1,$M" "$S5 * * # t:100 skipmark")" "M9|M5|M5:S|"
 check "home: the mark goes when 4 puts it back" "$(run "$P,x211=1,$M" "$S5 * # t:4000 open:5 4 4 back back back skipmark")" "M9|M5|M5:-|"
 check "home: none on the VFO" "$(run "$P,$M" "vfo:146520000 skipmark" | sed 's/^[^:]*//')" ":-|"
+# the lower home card while scanning (scancard: last heard / its Hz / skipped for good + until power-off): the other side isn't listened to then
+H="$P,x211=1,$M"; ON="st:0,446000000,-60 zone:1 t:4000"
+check "scan card: nothing heard yet" "$(run "$H" "quiet zone:1 t:4000 # t:1000 scancard")" "/0/0+0|"
+check "scan card: the last channel heard stays as the scan goes on, and * counts" "$(run "$H" "quiet $ON # t:2000 scancard quiet t:4000 who scancard * t:4000 scancard")" "M5/446000000/0+0|M9|M5/446000000/0+0|M5/446000000/0+1|"
+check "scan card: the VFO has no name, only its frequency" "$(run "$P" "quiet vfo:146500000 st:0,146500000,-60 # t:1000 scancard")" "/146500000/0+0|"
+check "scan card: all zones count the seven NOAA channels" "$(run "$P,x211=2,$M" "quiet zone:0 # t:1000 scancard")" "/0/7+0|"
+check "scan card: * twice moves it from until power-off to for good" "$(run "$H" "$S5 * t:200 scancard * t:200 scancard")" "M9|M5|/0/0+1|/0/1+0|"
+card() { run "$H" "$1" >/dev/null; dd if=/tmp/scan_test.rgb565 bs=480 skip=205 count=66 2>/dev/null | cksum; }
+C0=$(card "quiet zone:1 t:4000"); C1=$(card "quiet zone:1 t:4000 # t:120")
+check "scan card: up as the scan starts, side B back as it stops" "$([ "$C0" != "$C1" ] && echo up) $([ "$(card "quiet zone:1 t:4000 # t:3000")" = "$C1" ] && echo same) $([ "$(card "quiet zone:1 t:4000 # t:3000 # t:120")" = "$C0" ] && echo back)" "up same back"
+check "scan card: says so with dual watch waiting" "$([ "$(card "quiet open:213 ok open:-1 zone:1 t:4000 # t:3000")" != "$C1" ] && echo paused)" "paused"
 # 4 in a zone that can't keep a skip (Repeaters; the radio's old zones are the same): until power-off, and back
 python3 - /tmp/scan_test_rpt.bin <<'PY'
 import struct, sys
