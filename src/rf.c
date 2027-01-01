@@ -132,6 +132,10 @@ static uint16_t cur_tone;
 #define SQ_ROOM 12		// #259: dB under the station that was on
 static uint8_t sq_last = 255;	// the noise reading before this one
 static uint8_t sq_empty;	// #259: polls, while open, that the noise has said the channel is empty
+#define SQ_CLEAN 25		// the noise reading of a station heard well, and the polls of an empty channel's after one that say it has gone
+#define SQ_GONE 5
+static uint16_t sq_clean;	// the noise reading with the station on, its mean over some 8 polls, x 8
+static uint8_t sq_gone;		// polls of an empty channel's noise since
 static uint8_t sq_over;	// polls the noise has been over the threshold while open (the squelch tail)
 static int16_t sq_sta;	// #259: the level of the station that is on, while the noise reading says it is there; sinks 1 dB a poll. 0: none
 static int settle;		// readings to skip after a tune: the noise reading needs ~40 ms
@@ -500,7 +504,7 @@ static void log_tail(int sq, int dbm, int noise, int thr, int open, int tone_ok)
 		sum += (uint32_t)noise; if (noise < lo) lo = (uint8_t)noise; if (noise > hi) hi = (uint8_t)noise;
 	}
 	if (open || !n || !sta) return;
-	rf_sq_log.tail[rf_sq_log.tails % 3] = (sq_tail_t){ cur_hz, millis(), sta, (int16_t)dbm, (uint16_t)(n * 20), (uint8_t)(sum / n), lo, hi, (uint8_t)!tone_ok };
+	rf_sq_log.tail[rf_sq_log.tails % 3] = (sq_tail_t){ cur_hz, millis(), sta, (int16_t)dbm, (uint16_t)(n * 20), (uint8_t)(sum / n), lo, hi, (uint8_t)(sq_clean / 8), (uint8_t)!tone_ok };
 	if (++rf_sq_log.tails == 9999) rf_sq_log.tails = 9;	// (a multiple of 3 as 9999 is: the newest stays where it is looked for)
 	if (n * 20 > SQ_SLOW_MS && rf_sq_log.slow < 9999) rf_sq_log.slow++;
 }
@@ -596,6 +600,13 @@ void rf_poll(int sq)		// sq < 0: Monitor: open, whatever tone or code the channe
 	if (sq && open_now && !cur_am && !cur_ssb && sq_sta && noise >= thr + 6 && dbm <= sq_sta - 30) {
 		want = 0; sq_over = 12; rf.ste_n++;
 	}
+	// A station heard well (a low noise reading) doesn't turn into an empty channel's noise for 0.1 s but by going: shut then,
+	// whatever the level does. One that was noisy itself keeps the longer hold. Section B only: A's readings weren't tried
+	if (!open_now) { sq_clean = (uint16_t)(noise * 8); sq_gone = 0; }
+	else if (near) { sq_clean = (uint16_t)(sq_clean + noise - sq_clean / 8); sq_gone = 0; }
+	else if (noise < 40) sq_gone = 0;
+	else if (noise >= 43 && sq_gone < 255) sq_gone++;
+	if (b && sq && open_now && !cur_am && !cur_ssb && !dmr_mode && sq_clean / 8 <= SQ_CLEAN && sq_gone >= SQ_GONE) { want = 0; sq_over = 12; }
 	int open = want && (tone_ok || monitor) && !forced_mute;
 	log_noise(noise); log_tail(sq, dbm, noise, thr, open, tone_ok || monitor);
 	if (open != open_now) { open_now = open; speaker(open && !peek_mute); }

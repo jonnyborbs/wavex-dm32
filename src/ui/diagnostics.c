@@ -63,9 +63,9 @@ static void squelch_page(void)
 		const sq_tail_t *e = &l->tail[(l->tails + 2 - i) % 3];
 		color_t c = e->ms > SQ_SLOW_MS ? C_ORANGE : C_TEXT;
 		if (i >= l->tails) { p = bf[n]; SQ_LINE(&f_tiny, C_DIM, 18); p = bf[n]; SQ_LINE(&f_tiny, C_DIM, 22); continue; }
-		p = put_freq(bf[n], e->hz, 3); p = put_s(p, "  "); p = put_u(p, e->ms / 1000u, 1, ' '); *p++ = '.'; p = put_u(p, e->ms % 1000u / 10u, 2, '0'); p = put_s(p, " s  "); p = put_ago(p, e->at);
+		p = put_freq(bf[n], e->hz, 3); p = put_s(p, "  "); p = put_u(p, e->ms / 1000u, 1, ' '); *p++ = '.'; p = put_u(p, e->ms % 1000u / 10u, 2, '0'); p = put_s(p, " s  "); p = put_ago(p, e->at); p = put_s(p, e->tone ? " tone" : "");
 		SQ_LINE(&f_tiny, c, 18);
-		p = put_db(bf[n], e->sta); p = put_s(p, " to "); p = put_db(p, e->end); p = put_s(p, "  nz "); p = put_u(p, e->nz_lo, 1, ' '); *p++ = '/'; p = put_u(p, e->nz, 1, ' '); *p++ = '/'; p = put_u(p, e->nz_hi, 1, ' '); p = put_s(p, e->tone ? " tone" : "");
+		p = put_db(bf[n], e->sta); p = put_s(p, " to "); p = put_db(p, e->end); p = put_s(p, "  nz "); p = put_u(p, e->nz_sta, 1, ' '); *p++ = '>'; p = put_u(p, e->nz_lo, 1, ' '); *p++ = '/'; p = put_u(p, e->nz, 1, ' '); *p++ = '/'; p = put_u(p, e->nz_hi, 1, ' ');
 		SQ_LINE(&f_tiny, C_DIM, 22);
 	}
 	gfx_text_panel(10, 52, 204, y - 52, C_CARD, it, n);

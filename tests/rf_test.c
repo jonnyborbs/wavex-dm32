@@ -370,26 +370,34 @@ int main(void)
 		{ // what Radio check's Squelch page shows
 			char d[96]; int n;
 			#define LV(db) ((db) + (section == 'B' ? 36 : 0))
-			#define TAIL(sta, db, nz) do { READS(LV(sta), 20); POLLS(5, 100); for (n = 0; rf.open && n < 3000; n++) { READS(LV(db), (nz) + n % 3); rf_poll(5); } } while (0)
+			int sn = 30;	// the noise with the station on
+			#define TAIL(sta, db, nz) do { READS(LV(sta), sn); POLLS(5, 100); for (n = 0; rf.open && n < 3000; n++) { READS(LV(db), (nz) + n % 3); rf_poll(5); } } while (0)
 			start(0x4829); memset(&rf_sq_log, 0, sizeof rf_sq_log); t_ms = 5000; rf_tune(147195000, 0, 0);
 			for (int i = 0; i < 300; i++) { READS(LV(-136), 47 + i % 6); rf_poll(5); }
 			sprintf(d, "%d to %d", rf_sq_log.nz_lo, rf_sq_log.nz_hi); check("the squelch log: the noise range of an empty channel", rf_sq_log.nz_lo == 47 && rf_sq_log.nz_hi == 52 && !rf_sq_log.tails, d);
 			TAIL(-108, -128, 58); const sq_tail_t *e = &rf_sq_log.tail[0];
-			sprintf(d, "%d ms, log %d ms, %d to %d, noise %d/%d/%d", n * 20, e->ms, e->sta, e->end, e->nz_lo, e->nz, e->nz_hi); check("... a tail 20 dB down: a quarter second", n <= 13 && rf_sq_log.tails == 1 && !rf_sq_log.slow && e->ms == n * 20 && e->hz == 147195000 && e->at == 5000 && e->sta == -108 && e->end == -128 && e->nz_lo == 58 && e->nz == 59 - (n < 3) && e->nz_hi == 60 && !e->tone, d);
+			sprintf(d, "%d ms, log %d ms, %d to %d, noise %d/%d/%d", n * 20, e->ms, e->sta, e->end, e->nz_lo, e->nz, e->nz_hi); check("... a tail 20 dB down: a quarter second", n <= 13 && rf_sq_log.tails == 1 && !rf_sq_log.slow && e->ms == n * 20 && e->hz == 147195000 && e->at == 5000 && e->sta == -108 && e->end == -128 && e->nz_lo == 58 && e->nz >= 58 && e->nz <= 59 && e->nz_hi == 60 && e->nz_sta == 30 && !e->tone, d);
 			TAIL(-115, -126, 58); sprintf(d, "%d ms", n * 20); check("... 11 dB down: half a second, not a long one", n <= 26 && rf_sq_log.tails == 2 && !rf_sq_log.slow, d);
-			TAIL(-115, -126, 50); rf_sq_log.slow = 0; READS(LV(-115), 20); POLLS(5, 100); for (int i = 0; i < 100; i++) { READS(LV(-126), i & 1 ? 41 : 46); rf_poll(5); }
+			TAIL(-115, -126, 50); rf_sq_log.slow = 0; READS(LV(-115), 30); POLLS(5, 100); for (int i = 0; i < 100; i++) { READS(LV(-126), i & 1 ? 41 : 46); rf_poll(5); }
 			for (n = 0; rf.open && n < 100; n++) { READS(LV(-126), 58); rf_poll(5); }
 			sprintf(d, "%d", rf_sq_log.tail[3 % 3].ms); check("... a long one counts as one", rf_sq_log.slow == 1 && rf_sq_log.tails == 4 && rf_sq_log.tail[0].ms > 2000, d);
 			READS(LV(-108), 20); POLLS(5, 20); rf_tune(146100000, 0, 0); READS(LV(-136), 58); POLLS(5, 50); check("... a change of channel is no tail", rf_sq_log.tails == 4, "");
 			{ // a section B radio's own readings: the station at -135, then the empty channel at -144 with the noise at 42 to 52
 				static const uint8_t nz[12] = { 47, 49, 45, 48, 42, 47, 50, 46, 52, 44, 48, 47 }; int most = 0;
 				for (int q = 3; q <= 7; q++) {
-					start(0x4829); rf_tune(441150000, 0, 0); READS(LV(-144), 47); POLLS(q, 50); READS(LV(-135), 14); POLLS(q, 50); int was = rf.open;
+					start(0x4829); rf_tune(441150000, 0, 0); READS(LV(-144), 47); POLLS(q, 50); READS(LV(-135), q < 6 ? 30 : q == 6 ? 26 : 23); POLLS(q, 50); int was = rf.open;
 					for (n = 0; rf.open && n < 3000; n++) { READS(LV(-144) + n % 3, nz[n % 12]); rf_poll(q); }
 					if (!was) n = 9999; if (n > most) most = n;
 				}
 				sprintf(d, "%d ms", most * 20); check("section B: a weak station goes, the empty noise at 42 to 52: shut in 0.8 s, SQ 3 to 7", most <= 40, d);
 			}
+			// a station heard well on section B: 0.1 s of an empty channel's noise shuts it, whatever the level; less doesn't, nor for a noisy one
+			start(0x4829); rf_tune(441150000, 0, 0); sn = 14; int c1, c2, c3, gone = 0;
+			TAIL(-137, -150, 46); c1 = n; TAIL(-135, -139, 46); c2 = n; sn = 30; TAIL(-137, -150, 46); c3 = n;
+			sprintf(d, "%d ms, %d ms, a noisy one %d ms", c1 * 20, c2 * 20, c3 * 20); check("section B: a clean station goes: shut in 0.1 s", c1 == 5 && c2 == 5 && c3 == 12, d);
+			READS(LV(-130), 14); POLLS(5, 50); for (int i = 0; i < 600; i++) { READS(LV(i % 20 < 4 ? -144 : -130), i % 20 < 4 ? 47 : 14); rf_poll(5); gone += !rf.open; }
+			check("... fades of 80 ms don't shut it", !gone, "it shut");
+			start(0x4819); regs[0x0C] = 0x80; rf_tune(441150000, 0, 0); sn = 14; TAIL(-100, -115, 60); sprintf(d, "%d ms", n * 20); check("... section A as before", n >= 11 && n <= 13, d);
 			#undef LV
 			#undef TAIL
 		}

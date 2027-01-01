@@ -29,6 +29,7 @@ typedef struct {
 	int16_t sta, end;	// dBm: the station's last reading, the last one before it shut
 	uint16_t ms;		// how long the noise was heard
 	uint8_t nz, nz_lo, nz_hi;	// the noise reading in it: the mean, the lowest, the highest
+	uint8_t nz_sta;		// ... and with the station on
 	uint8_t tone;		// shut by the tone or code going
 } sq_tail_t;
 typedef struct {
