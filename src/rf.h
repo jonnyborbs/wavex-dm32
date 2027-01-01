@@ -13,7 +13,6 @@ typedef struct {
 	uint16_t rssi_raw;
 	int16_t dbm;
 	int16_t quiet;		// 1.1.3: this radio's quiet-channel reading here (dBm), 0 until read
-	int16_t floor;		// #259: this channel's own empty reading (dBm), what the squelch goes by; 0 until heard empty
 	uint32_t pll_fail;	// key-ups refused: the synthesizer didn't lock
 	uint32_t pa_keys;	// 1.1.2 diag: DMR / digital bursts the PA was keyed for
 	uint8_t carrier;	// 1.2.1: a signal is there (the squelch's own decision, before the tone or code is asked)
@@ -23,14 +22,22 @@ typedef struct {
 } rf_status_t;
 extern rf_status_t rf;
 
-// #259: what the squelch did lately, for Radio check's Squelch page: the last three times it shut after a station, and
-// the last three times a channel's level read while shut fell by 10 dB or more at once. Since power-on
-#define SQ_SLOW_MS 500
-typedef struct { uint32_t hz, at; int16_t sta, end; uint16_t ms; } sq_tail_t;	// the station's level, the last one, the noise heard
-typedef struct { uint32_t hz, at; int16_t was, now; } sq_drop_t;
-typedef struct { sq_tail_t tail[3]; sq_drop_t drop[3]; uint16_t tails, slow, drops; } rf_sq_log_t;	// tail[(tails - 1) % 3] is the newest; slow: SQ_SLOW_MS and over
+// #259: what the squelch did lately, for Radio check's Squelch page: now, and the last three times it shut after a station. Since power-on
+#define SQ_SLOW_MS 600
+typedef struct {
+	uint32_t hz, at;	// at: millis
+	int16_t sta, end;	// dBm: the station's last reading, the last one before it shut
+	uint16_t ms;		// how long the noise was heard
+	uint8_t nz, nz_lo, nz_hi;	// the noise reading in it: the mean, the lowest, the highest
+	uint8_t tone;		// shut by the tone or code going
+} sq_tail_t;
+typedef struct {
+	sq_tail_t tail[3];	// tail[(tails - 1) % 3] is the newest
+	uint16_t tails, slow;	// slow: over SQ_SLOW_MS
+	int16_t sta;		// dBm: the level held against while open; 0 none
+	uint8_t nz_lo, nz_hi;	// the noise reading over the last 5 to 10 s, since it opened, shut or was tuned
+} rf_sq_log_t;
 extern rf_sq_log_t rf_sq_log;
-void rf_sq_levels(int *idle, int *tail, int *band);	// the channel's level read while shut, as its last station went, and the band's guess: dBm, 0 none
 
 void rf_init(void);
 void rf_tune(uint32_t hz, int wide, uint16_t ctcss_x10);	// receive; 108-136 MHz is AM

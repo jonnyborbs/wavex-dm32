@@ -39,7 +39,7 @@ static int dcs_decode(uint32_t w, int own, int *inv)
 	return 0;
 }
 // ---- tools > radio check: what the chips report, for photos ----
-// Up / Down: the Squelch page (#259): the levels it goes by here, and what it did lately (rf.h, rf_sq_log)
+// Up / Down: the Squelch page (#259): what it goes by now, and its last three tails (rf.h, rf_sq_log)
 static int rc_page;
 void radiochk_open(void) { rc_page = 0; }
 static char *put_db(char *p, int v) { if (!v) return put_s(p, "--"); if (v < 0) *p++ = '-'; return put_u(p, (uint32_t)(v < 0 ? -v : v), 1, ' '); }
@@ -51,28 +51,22 @@ static char *put_ago(char *p, uint32_t at)
 }
 static void squelch_page(void)
 {
-	gfx_item_t it[12]; char bf[12][64], *p; int n = 0, y = 54, idle, tail, band;
+	gfx_item_t it[12]; char bf[12][64], *p; int n = 0, y = 54;
 #define SQ_LINE(f_, c_, h_) do { *p = 0; it[n] = (gfx_item_t){ f_, 16, (int16_t)y, c_, bf[n] }; n++; y += h_; } while (0)
-	rf_sq_levels(&idle, &tail, &band);
 	const rf_sq_log_t *l = &rf_sq_log;
-	p = put_s(bf[n], "Signal "); p = put_db(p, rf.dbm); p = put_s(p, "  noise "); p = put_u(p, rf.noise, 1, ' '); p = put_s(p, rf.open ? "  open" : ""); SQ_LINE(&f_small, rf.open ? C_GREEN : C_TEXT, 23);
-	p = put_s(bf[n], "Empty level used "); p = put_db(p, rf.floor ? rf.floor : rf.quiet); SQ_LINE(&f_small, C_TEXT, 23);
-	p = put_s(bf[n], "Idle "); p = put_db(p, idle); p = put_s(p, "  tail "); p = put_db(p, tail); p = put_s(p, "  band "); p = put_db(p, band); SQ_LINE(&f_tiny, C_TEXT, 21);
-	p = put_s(bf[n], "Closed "); p = put_u(p, l->tails, 1, ' '); p = put_s(p, "  over 0.5 s: "); p = put_u(p, l->slow, 1, ' '); SQ_LINE(gfx_text_w(&f_small, bf[n]) <= 196 ? &f_small : &f_tiny, l->slow ? C_ORANGE : C_TEXT, 27);
-	p = put_s(bf[n], l->tails ? "Last tails" : "No tails yet"); SQ_LINE(&f_tiny, C_DIM, 18);
+	p = put_s(bf[n], "Signal "); p = put_db(p, rf.dbm); p = put_s(p, rf.open ? "  open" : "  closed"); SQ_LINE(&f_small, rf.open ? C_GREEN : C_TEXT, 23);
+	p = put_s(bf[n], "Noise "); p = put_u(p, rf.noise, 1, ' '); p = put_s(p, "  range "); p = put_u(p, l->nz_lo, 1, ' '); *p++ = '-'; p = put_u(p, l->nz_hi, 1, ' '); SQ_LINE(&f_small, C_TEXT, 23);
+	p = put_s(bf[n], "Station "); p = put_db(p, l->sta); SQ_LINE(&f_small, C_TEXT, 23);
+	p = put_s(bf[n], "Closed "); p = put_u(p, l->tails, 1, ' '); p = put_s(p, "  over 0.6 s: "); p = put_u(p, l->slow, 1, ' '); SQ_LINE(gfx_text_w(&f_small, bf[n]) <= 196 ? &f_small : &f_tiny, l->slow ? C_ORANGE : C_TEXT, 29);
+	p = put_s(bf[n], l->tails ? "Last tails" : "No tails yet"); SQ_LINE(&f_tiny, C_DIM, 19);
 	for (int i = 0; i < 3; i++) {
 		const sq_tail_t *e = &l->tail[(l->tails + 2 - i) % 3];
-		if (i >= l->tails) { p = bf[n]; SQ_LINE(&f_tiny, C_DIM, 18); continue; }
+		color_t c = e->ms > SQ_SLOW_MS ? C_ORANGE : C_TEXT;
+		if (i >= l->tails) { p = bf[n]; SQ_LINE(&f_tiny, C_DIM, 18); p = bf[n]; SQ_LINE(&f_tiny, C_DIM, 22); continue; }
 		p = put_freq(bf[n], e->hz, 3); p = put_s(p, "  "); p = put_u(p, e->ms / 1000u, 1, ' '); *p++ = '.'; p = put_u(p, e->ms % 1000u / 10u, 2, '0'); p = put_s(p, " s  "); p = put_ago(p, e->at);
-		SQ_LINE(&f_tiny, e->ms >= SQ_SLOW_MS ? C_ORANGE : C_TEXT, 18);
-	}
-	y += 8;
-	p = put_s(bf[n], l->drops ? "Idle level fell" : "No falls of the idle level yet"); SQ_LINE(&f_tiny, C_DIM, 18);
-	for (int i = 0; i < 3; i++) {
-		const sq_drop_t *e = &l->drop[(l->drops + 2 - i) % 3];
-		if (i >= l->drops) { p = bf[n]; SQ_LINE(&f_tiny, C_DIM, 18); continue; }
-		p = put_freq(bf[n], e->hz, 3); p = put_s(p, "  "); p = put_db(p, e->was); p = put_s(p, " to "); p = put_db(p, e->now); *p++ = ' '; p = put_ago(p, e->at);
-		SQ_LINE(&f_tiny, C_TEXT, 18);
+		SQ_LINE(&f_tiny, c, 18);
+		p = put_db(bf[n], e->sta); p = put_s(p, " to "); p = put_db(p, e->end); p = put_s(p, "  nz "); p = put_u(p, e->nz_lo, 1, ' '); *p++ = '/'; p = put_u(p, e->nz, 1, ' '); *p++ = '/'; p = put_u(p, e->nz_hi, 1, ' '); p = put_s(p, e->tone ? " tone" : "");
+		SQ_LINE(&f_tiny, C_DIM, 22);
 	}
 	gfx_text_panel(10, 52, 204, y - 52, C_CARD, it, n);
 #undef SQ_LINE
@@ -98,7 +92,7 @@ void radiochk_draw(int full)
 	}
 	RC_ADD(&f_small, 16, y, t, rf.section == '-' ? C_RED : C_TEXT); y += 24;
 	p = put_s(t, "Signal "); p = put_s(p, rf.dbm < 0 ? "-" : ""); p = put_u(p, (uint32_t)(rf.dbm < 0 ? -rf.dbm : rf.dbm), 1, ' ');
-	p = put_s(p, "  quiet "); { int q0 = rf.floor ? rf.floor : rf.quiet; p = put_s(p, q0 < 0 ? "-" : ""); p = put_u(p, (uint32_t)(q0 < 0 ? -q0 : q0), 1, ' '); }	// 1.1.3 (#259: the one the squelch goes by)
+	p = put_s(p, "  quiet "); p = put_s(p, rf.quiet < 0 ? "-" : ""); p = put_u(p, (uint32_t)(rf.quiet < 0 ? -rf.quiet : rf.quiet), 1, ' ');	// 1.1.3
 	p = put_s(p, "  raw "); put_u(p, rf.rssi_raw, 1, ' ');
 	RC_FIT(&f_small, 16, y, t, C_TEXT, 206); y += 24;
 	static const char hx[] = "0123456789ABCDEF";
