@@ -132,10 +132,9 @@ static uint16_t cur_tone;
 #define SQ_ROOM 12		// #259: dB under the station that was on
 static uint8_t sq_last = 255;	// the noise reading before this one
 static uint8_t sq_empty;	// #259: polls, while open, that the noise has said the channel is empty
-#define SQ_CLEAN 25		// the noise reading of a station heard well, and the polls of an empty channel's after one that say it has gone
-#define SQ_GONE 5
+#define SQ_CLEAN 25		// the noise reading of a station heard well: one reading of an empty channel's noise hushes it, three a noisier one
 static uint16_t sq_clean;	// the noise reading with the station on, its mean over some 8 polls, x 8
-static uint8_t sq_gone;		// polls of an empty channel's noise since
+static uint8_t sq_noisy;	// readings in a row of an empty channel's noise, while open
 static uint8_t sq_over;	// polls the noise has been over the threshold while open (the squelch tail)
 static int16_t sq_sta;	// #259: the level of the station that is on, while the noise reading says it is there; sinks 1 dB a poll. 0: none
 static int settle;		// readings to skip after a tune: the noise reading needs ~40 ms
@@ -406,12 +405,15 @@ void rf_atten(int on) { atten = on != 0; }
 int rf_atten_on(void) { return atten; }
 // Only the speaker's amplifier off, for as long as it lasts: the squelch, the audio's route and what the decoders get
 // stay as they are with the packet heard (muted with rf_mute, the squelch read shut and lost its hold: packets were missed)
-void rf_hush(int on)
+#define HUSH_APRS 1
+#define HUSH_NOISE 2		// the squelch tail (rf_poll)
+static void hush(int why, int on)
 {
-	if (hushed == (on != 0)) return;
-	hushed = (uint8_t)(on != 0);
-	if (open_now && !peek_mute) pin_out(PIN_AMP, !hushed);
+	int was = hushed != 0;
+	hushed = (uint8_t)(on ? hushed | why : hushed & ~why);
+	if (was != (hushed != 0) && open_now && !peek_mute) pin_out(PIN_AMP, !hushed);
 }
+void rf_hush(int on) { hush(HUSH_APRS, on); }
 // A chime turns the amplifier on: while hushed, the receiver's audio is kept out of it. (The decoders wait for the main
 // loop meanwhile in any case)
 void rf_chime(int on) { if (hushed && open_now && !peek_mute && decode_route) c7_play(!on); }
@@ -495,16 +497,17 @@ static void log_noise(int noise)
 // open: as it is after this reading. The tail: readings from the first of plain noise after the station's last one
 static void log_tail(int sq, int dbm, int noise, int thr, int open, int tone_ok)
 {
-	static uint16_t n; static int16_t sta; static uint32_t sum; static uint8_t lo, hi;
+	static uint16_t n, heard; static int16_t sta; static uint32_t sum; static uint8_t lo, hi;
 	rf_sq_log.sta = open_now ? sq_sta : 0;
 	if (!open_now || !sq || cur_am || cur_ssb || dmr_mode) { n = 0; sta = 0; return; }
 	if (noise < thr) { n = 0; sta = (int16_t)dbm; }
 	else if (n < 3000 && (n || noise >= 43)) {
-		if (!n++) { sum = 0; lo = 255; hi = 0; }
+		if (!n++) { sum = 0; lo = 255; hi = 0; heard = 0; }
+		if (!hushed) heard++;
 		sum += (uint32_t)noise; if (noise < lo) lo = (uint8_t)noise; if (noise > hi) hi = (uint8_t)noise;
 	}
 	if (open || !n || !sta) return;
-	rf_sq_log.tail[rf_sq_log.tails % 3] = (sq_tail_t){ cur_hz, millis(), sta, (int16_t)dbm, (uint16_t)(n * 20), (uint8_t)(sum / n), lo, hi, (uint8_t)(sq_clean / 8), (uint8_t)!tone_ok };
+	rf_sq_log.tail[rf_sq_log.tails % 3] = (sq_tail_t){ cur_hz, millis(), sta, (int16_t)dbm, (uint16_t)(n * 20), (uint8_t)(sum / n), lo, hi, (uint8_t)(sq_clean / 8), (uint16_t)(heard * 20), (uint8_t)!tone_ok };
 	if (++rf_sq_log.tails == 9999) rf_sq_log.tails = 9;	// (a multiple of 3 as 9999 is: the newest stays where it is looked for)
 	if (n * 20 > SQ_SLOW_MS && rf_sq_log.slow < 9999) rf_sq_log.slow++;
 }
@@ -600,15 +603,17 @@ void rf_poll(int sq)		// sq < 0: Monitor: open, whatever tone or code the channe
 	if (sq && open_now && !cur_am && !cur_ssb && sq_sta && noise >= thr + 6 && dbm <= sq_sta - 30) {
 		want = 0; sq_over = 12; rf.ste_n++;
 	}
-	// A station heard well (a low noise reading) doesn't turn into an empty channel's noise for 0.1 s but by going: shut then,
-	// whatever the level does. One that was noisy itself keeps the longer hold. Section B only: A's readings weren't tried
-	if (!open_now) { sq_clean = (uint16_t)(noise * 8); sq_gone = 0; }
-	else if (near) { sq_clean = (uint16_t)(sq_clean + noise - sq_clean / 8); sq_gone = 0; }
-	else if (noise < 40) sq_gone = 0;
-	else if (noise >= 43 && sq_gone < 255) sq_gone++;
-	if (b && sq && open_now && !cur_am && !cur_ssb && !dmr_mode && sq_clean / 8 <= SQ_CLEAN && sq_gone >= SQ_GONE) { want = 0; sq_over = 12; }
 	int open = want && (tone_ok || monitor) && !forced_mute;
 	log_noise(noise); log_tail(sq, dbm, noise, thr, open, tone_ok || monitor);
+	// The tail isn't heard: the speaker's amplifier goes off as soon as the noise reads as an empty channel's, and on again as
+	// soon as it doesn't, while the squelch above takes its time to tell a fade from a station that has gone. Section B only:
+	// A's readings weren't tried
+	if (!open_now) sq_clean = (uint16_t)(noise * 8);
+	else if (near) sq_clean = (uint16_t)(sq_clean + noise - sq_clean / 8);
+	if (!open) sq_noisy = 0;	// (the speaker goes off below: not on again for a moment first)
+	else if (!open_now || !b || !sq || cur_am || cur_ssb || dmr_mode || noise < 40) { sq_noisy = 0; hush(HUSH_NOISE, 0); }
+	else if (noise < 43) sq_noisy = 0;
+	else { if (sq_noisy < 3) sq_noisy++; if (sq_noisy >= (sq_clean / 8 <= SQ_CLEAN ? 1 : 3)) hush(HUSH_NOISE, 1); }
 	if (open != open_now) { open_now = open; speaker(open && !peek_mute); }
 	rf.open = (uint8_t)open;
 	rf.carrier = (uint8_t)(want != 0);

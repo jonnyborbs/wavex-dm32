@@ -43,6 +43,7 @@ static int dcs_decode(uint32_t w, int own, int *inv)
 static int rc_page;
 void radiochk_open(void) { rc_page = 0; }
 static char *put_db(char *p, int v) { if (!v) return put_s(p, "--"); if (v < 0) *p++ = '-'; return put_u(p, (uint32_t)(v < 0 ? -v : v), 1, ' '); }
+static char *put_cs(char *p, uint32_t ms) { p = put_u(p, ms / 1000u, 1, ' '); *p++ = '.'; return put_u(p, ms % 1000u / 10u, 2, '0'); }	// seconds, two places
 static char *put_ago(char *p, uint32_t at)
 {
 	uint32_t s = (millis() - at) / 1000;
@@ -58,12 +59,12 @@ static void squelch_page(void)
 	p = put_s(bf[n], "Noise "); p = put_u(p, rf.noise, 1, ' '); p = put_s(p, "  range "); p = put_u(p, l->nz_lo, 1, ' '); *p++ = '-'; p = put_u(p, l->nz_hi, 1, ' '); SQ_LINE(&f_small, C_TEXT, 23);
 	p = put_s(bf[n], "Station "); p = put_db(p, l->sta); SQ_LINE(&f_small, C_TEXT, 23);
 	p = put_s(bf[n], "Closed "); p = put_u(p, l->tails, 1, ' '); p = put_s(p, "  over 0.6 s: "); p = put_u(p, l->slow, 1, ' '); SQ_LINE(gfx_text_w(&f_small, bf[n]) <= 196 ? &f_small : &f_tiny, l->slow ? C_ORANGE : C_TEXT, 29);
-	p = put_s(bf[n], l->tails ? "Last tails" : "No tails yet"); SQ_LINE(&f_tiny, C_DIM, 19);
+	p = put_s(bf[n], l->tails ? "Last tails: heard / open" : "No tails yet"); SQ_LINE(&f_tiny, C_DIM, 19);
 	for (int i = 0; i < 3; i++) {
 		const sq_tail_t *e = &l->tail[(l->tails + 2 - i) % 3];
 		color_t c = e->ms > SQ_SLOW_MS ? C_ORANGE : C_TEXT;
 		if (i >= l->tails) { p = bf[n]; SQ_LINE(&f_tiny, C_DIM, 18); p = bf[n]; SQ_LINE(&f_tiny, C_DIM, 22); continue; }
-		p = put_freq(bf[n], e->hz, 3); p = put_s(p, "  "); p = put_u(p, e->ms / 1000u, 1, ' '); *p++ = '.'; p = put_u(p, e->ms % 1000u / 10u, 2, '0'); p = put_s(p, " s  "); p = put_ago(p, e->at); p = put_s(p, e->tone ? " tone" : "");
+		p = put_freq(bf[n], e->hz, 3); *p++ = ' '; p = put_cs(p, e->heard); *p++ = '/'; p = put_cs(p, e->ms); p = put_s(p, " s "); p = put_ago(p, e->at); p = put_s(p, e->tone ? " T" : "");
 		SQ_LINE(&f_tiny, c, 18);
 		p = put_db(bf[n], e->sta); p = put_s(p, " to "); p = put_db(p, e->end); p = put_s(p, "  nz "); p = put_u(p, e->nz_sta, 1, ' '); *p++ = '>'; p = put_u(p, e->nz_lo, 1, ' '); *p++ = '/'; p = put_u(p, e->nz, 1, ' '); *p++ = '/'; p = put_u(p, e->nz_hi, 1, ' ');
 		SQ_LINE(&f_tiny, C_DIM, 22);

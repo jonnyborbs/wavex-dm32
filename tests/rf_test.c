@@ -391,13 +391,21 @@ int main(void)
 				}
 				sprintf(d, "%d ms", most * 20); check("section B: a weak station goes, the empty noise at 42 to 52: shut in 0.8 s, SQ 3 to 7", most <= 40, d);
 			}
-			// a station heard well on section B: 0.1 s of an empty channel's noise shuts it, whatever the level; less doesn't, nor for a noisy one
-			start(0x4829); rf_tune(441150000, 0, 0); sn = 14; int c1, c2, c3, gone = 0;
-			TAIL(-137, -150, 46); c1 = n; TAIL(-135, -139, 46); c2 = n; sn = 30; TAIL(-137, -150, 46); c3 = n;
-			sprintf(d, "%d ms, %d ms, a noisy one %d ms", c1 * 20, c2 * 20, c3 * 20); check("section B: a clean station goes: shut in 0.1 s", c1 == 5 && c2 == 5 && c3 == 12, d);
-			READS(LV(-130), 14); POLLS(5, 50); for (int i = 0; i < 600; i++) { READS(LV(i % 20 < 4 ? -144 : -130), i % 20 < 4 ? 47 : 14); rf_poll(5); gone += !rf.open; }
-			check("... fades of 80 ms don't shut it", !gone, "it shut");
-			start(0x4819); regs[0x0C] = 0x80; rf_tune(441150000, 0, 0); sn = 14; TAIL(-100, -115, 60); sprintf(d, "%d ms", n * 20); check("... section A as before", n >= 11 && n <= 13, d);
+			// section B: the tail isn't heard: the amplifier goes off on the first reading of plain noise, the third after a noisy station
+			#define AMP (pins[PIN_AMP & 127] != 0)
+			#define HEARD(st, db) do { READS(LV(st), sn); POLLS(5, 100); hd = on = 0; for (n = 0; rf.open && n < 3000; n++) { hd += AMP; READS(LV(db), 46 + n % 3); rf_poll(5); on += n > 3 && AMP; } } while (0)
+			start(0x4829); rf_tune(441150000, 0, 0); sn = 14; int hd, on, h1, h2, h3, lit = 0, gone = 0;
+			HEARD(-137, -150); h1 = hd; lit += on; int c1 = n, l1 = rf_sq_log.tail[(rf_sq_log.tails - 1) % 3].heard; HEARD(-135, -139); h2 = hd; lit += on; int c2 = n; sn = 30; HEARD(-137, -150); h3 = hd; lit += on;
+			sprintf(d, "%d ms, %d ms, a noisy one %d ms, log %d; shut in %d, %d ms", h1 * 20, h2 * 20, h3 * 20, l1, c1 * 20, c2 * 20); check("section B: a tail is heard for one reading, three after a noisy station; the squelch keeps its time", h1 == 1 && h2 == 1 && h3 == 3 && !lit && l1 == 20 && c1 == 12 && c2 >= 24, d);
+			READS(LV(-130), 14); POLLS(5, 50); int bad = 0, ok = AMP; for (int i = 0; i < 600; i++) { int f = i % 20 < 10; READS(LV(f ? -144 : -130), f ? 47 : 14); rf_poll(5); gone += !rf.open; bad += AMP == f; }
+			sprintf(d, "shut %d, amplifier wrong %d", gone, bad); check("... fades of 0.2 s: open, silent in them, heard again at once", ok && !gone && !bad, d);
+			READS(LV(-137), 47); rf_poll(5); int q0 = !AMP; rf_poll(-1); check("... Monitor plays the noise", q0 && AMP, "");
+			READS(LV(-130), 14); POLLS(5, 50); rf_hush(1); READS(LV(-144), 47); rf_poll(5); READS(LV(-130), 14); rf_poll(5); int a1 = AMP; rf_hush(0); check("... a fade doesn't end APRS's hush", !a1 && AMP, "");
+			READS(LV(-144), 47); rf_poll(5); rf_tune(147195000, 0, 0); READS(LV(-130), 14); POLLS(5, 5); check("... a tune in a hushed tail: the next station is heard", rf.open && AMP, "");
+			READS(LV(-144), 47); rf_poll(5); rf_sleep(1); rf_sleep(0); READS(LV(-130), 14); POLLS(5, 5); check("... and a nap in one", rf.open && AMP, "");
+			start(0x4819); regs[0x0C] = 0x80; rf_tune(441150000, 0, 0); sn = 14; HEARD(-100, -115); sprintf(d, "%d of %d", hd, n); check("... section A as before", hd == n && n >= 11, d);
+			#undef HEARD
+			#undef AMP
 			#undef LV
 			#undef TAIL
 		}
