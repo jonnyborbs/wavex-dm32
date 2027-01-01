@@ -571,8 +571,10 @@ void rf_poll(int sq)		// sq < 0: Monitor: open, whatever tone or code the channe
 	if (!sq || !open_now) sq_sta = 0;
 	if (sq && near) sq_sta = (int16_t)(!sq_sta || dbm >= sq_sta ? dbm : sq_sta - 1);
 	// only noise that not even SQ 1 takes for a signal counts: a weak station that reads between the two stays
-	if (!open_now || noise < 43) sq_empty = 0;
-	else if (noise < 43 + 6) sq_empty = sq_empty > 2 ? sq_empty - 2 : 0;
+	// (section B can read lower: 42 to 52 on an empty channel, and after a station 9 dB over it the squelch then stayed open for ever)
+	int b = section == 'B';
+	if (!open_now || noise < (b ? 40 : 43)) sq_empty = 0;
+	else if (noise < (b ? 43 : 43 + 6)) sq_empty = sq_empty > 2 ? sq_empty - 2 : 0;
 	else if (sq_empty < SQ_HOLD) sq_empty++;
 	if (sq && !cur_am && open_now && sq_empty < SQ_HOLD && sq_sta && dbm >= sq_sta - SQ_ROOM) want = 1;
 	if (cur_ssb) {			// SSB has no carrier: by the signal level, held 0.5 s through the pauses in speech
